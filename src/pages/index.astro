@@ -1,0 +1,1119 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import IndiePartnerRow from '../components/IndiePartnerRow.astro';
+import { SITE } from '../config/site';
+import { buildHomeJsonLd } from '../lib/home-schema';
+import {
+  DEFAULT_INPUT,
+  GENRE_PRESETS,
+  OFFICIAL_SOURCES,
+  SLIDER_BOUNDS,
+  STEAM_GUIDES,
+  STEAM_SCENARIOS,
+  computeSteamWaterfall,
+  formatInt,
+  formatUsd,
+  formatUsdExact,
+} from '../data/steam';
+
+const initial = computeSteamWaterfall(DEFAULT_INPUT);
+
+const homeFaqs = [
+  {
+    q: 'How much does Steam actually take from a game sale?',
+    a: 'Valve takes 30% of Adjusted Gross Revenue up to $10M, 25% between $10M and $50M, and 20% above $50M. Because regional pricing, seasonal discounts, refunds (5%–15%), and VAT/GST (8%–15%) come off before or alongside Valve’s share, indie developers typically keep 40%–48% of US list-price gross (55%–59% of effective gross).',
+  },
+  {
+    q: 'What Boxleiter multiplier should I use in 2026?',
+    a: 'For modern mid-priced PC indies ($14.99–$24.99), 35x is the working median. Drop to 25x–30x for hardcore strategy, colony sims, and roguelikes with vocal reviewers; raise to 40x–48x for cozy sims, casual games, and mainstream AA launches.',
+  },
+  {
+    q: 'Are Valve’s 25% and 20% revenue share tiers retroactive?',
+    a: 'No. Valve’s revenue tiers work like marginal tax brackets per AppID: you pay 30% on the first $10M adjusted gross, 25% only on dollars from $10M to $50M, and 20% only on dollars above $50M.',
+  },
+  {
+    q: 'Why does Steam deduct VAT before calculating the 30% cut?',
+    a: 'In the EU, UK, Japan, Australia, and other tax-inclusive markets, VAT/GST is embedded in the customer checkout price. Valve remits that tax directly to local governments first, then splits the remaining Adjusted Gross Revenue 70/30 with the developer.',
+  },
+  {
+    q: 'How does W-8BEN US tax treaty withholding work on Steam?',
+    a: 'Valve is a US corporation, so payouts tied to US customer purchases (~34% of global Steam sales) are treated as US-source royalties. US developers (W-9) and treaty countries with 0% royalty rates (UK, Germany, Canada, Japan, Poland) pay 0%. Developers in non-treaty countries without a US entity face 30% withholding on that US share (~10.2% of total net).',
+  },
+  {
+    q: 'Does SteamNetCalc send my revenue numbers to a server?',
+    a: 'No. Every waterfall calculation, PNG card render, and Markdown export runs 100% locally in your browser with zero account signup.',
+  },
+];
+
+const faqJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: homeFaqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: f.a,
+    },
+  })),
+};
+
+const softwareJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: SITE.name,
+  url: `${SITE.url}/`,
+  applicationCategory: 'FinanceApplication',
+  operatingSystem: 'Any',
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
+  },
+  description: SITE.description,
+};
+---
+
+<BaseLayout
+  title="SteamNetCalc — Steam Net Revenue & Boxleiter Calculator"
+  description="Calculate Steam developer net payout from reviews or unit sales after regional pricing, refunds, VAT, Valve 30/25/20% tiers, US tax withholding, and publisher splits."
+  hideNextSteps={true}
+  jsonLd={[buildHomeJsonLd(), softwareJsonLd, faqJsonLd]}
+>
+  <div class="v-frame">
+    <!-- Hero Band -->
+    <section class="v-band relative overflow-hidden px-4 sm:px-8 pt-8 pb-7 sm:pt-11 sm:pb-9" data-track-sec="hero">
+      <div class="v-hero-mesh" aria-hidden="true"></div>
+      <span class="v-crosshair v-crosshair-bl" aria-hidden="true">+</span>
+      <span class="v-crosshair v-crosshair-br" aria-hidden="true">+</span>
+
+      <div class="relative z-10 max-w-3xl">
+        <div class="inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px]" style="background: var(--surface); border-color: var(--hairline); color: var(--body);">
+          <span class="inline-block h-1.5 w-1.5 rounded-full" style="background: var(--link);"></span>
+          <span>STEAMWORKS WATERFALL · 2026 BOXLEITER TELEMETRY</span>
+        </div>
+        <h1 class="v-display-xl mt-4">
+          Steam net revenue, calculated to the wire.
+        </h1>
+        <p class="mt-3 text-[16px] sm:text-[17px] leading-relaxed max-w-2xl" style="color: var(--body);">
+          Model real indie developer take-home from paid Steam reviews or unit sales—after regional pricing, seasonal discounts, refunds, VAT, Valve’s 30/25/20% tiers, W-8BEN withholding, and publisher splits.
+        </p>
+      </div>
+    </section>
+
+    <!-- Interactive Calculator Split Pane -->
+    <section id="calculator" class="v-band" data-track-sec="calculator">
+      <span class="v-crosshair v-crosshair-bl" aria-hidden="true">+</span>
+      <span class="v-crosshair v-crosshair-br" aria-hidden="true">+</span>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x" style="border-color: var(--hairline);">
+        <!-- Left Pane: Inputs -->
+        <div class="lg:col-span-6 p-5 sm:p-7 space-y-5" style="border-color: var(--hairline);">
+          <!-- Mode Toggle -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b" style="border-color: var(--hairline);">
+            <span class="v-eyebrow">INPUT MODE</span>
+            <div class="inline-flex rounded-[6px] border p-0.5" style="border-color: var(--hairline); background: var(--surface-alt);">
+              <button
+                type="button"
+                id="mode-reviews-btn"
+                data-mode="reviews"
+                class="px-3 py-1.5 text-[13px] font-medium rounded-[4px] transition cursor-pointer"
+                style="background: var(--primary); color: var(--on-primary);"
+              >
+                Review Count (Boxleiter)
+              </button>
+              <button
+                type="button"
+                id="mode-units-btn"
+                data-mode="units"
+                class="px-3 py-1.5 text-[13px] font-medium rounded-[4px] transition cursor-pointer"
+                style="color: var(--body);"
+              >
+                Direct Unit Sales
+              </button>
+            </div>
+          </div>
+
+          <!-- Genre Quick Presets -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="v-eyebrow">GENRE BENCHMARK PRESETS</span>
+              <span id="preset-note" class="font-mono text-[11px] truncate max-w-[260px]" style="color: var(--muted);">
+                Baseline post-2021 Boxleiter median
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              {GENRE_PRESETS.map((gp, idx) => (
+                <button
+                  type="button"
+                  class="genre-preset-btn rounded-full border px-2.5 py-1 font-mono text-[11px] transition cursor-pointer"
+                  data-mult={gp.mult}
+                  data-refund={gp.refund}
+                  data-regional={gp.regional}
+                  data-price={gp.price}
+                  data-note={gp.note}
+                  style={
+                    idx === 0
+                      ? 'background: var(--primary); color: var(--on-primary); border-color: var(--primary);'
+                      : 'background: var(--surface); color: var(--body); border-color: var(--hairline);'
+                  }
+                >
+                  {gp.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <!-- Primary Volume Input: Reviews OR Units -->
+          <div id="reviews-control" class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="input-reviews" class="text-[13px] font-medium" style="color: var(--ink);">
+                Paid Steam Reviews
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input
+                  id="num-reviews"
+                  name="reviews_exact"
+                  type="number"
+                  min={SLIDER_BOUNDS.reviews.min}
+                  max={SLIDER_BOUNDS.reviews.max}
+                  step="10"
+                  value={DEFAULT_INPUT.reviews}
+                  class="w-28 rounded-[6px] border px-2.5 py-1 text-right font-mono text-[13px] tabular-nums"
+                  style="background: var(--surface); border-color: var(--hairline); color: var(--ink);"
+                />
+                <span class="font-mono text-[11px]" style="color: var(--muted);">reviews</span>
+              </div>
+            </div>
+            <input
+              id="input-reviews"
+              name="reviews"
+              type="range"
+              min={SLIDER_BOUNDS.reviews.min}
+              max={SLIDER_BOUNDS.reviews.max}
+              step={SLIDER_BOUNDS.reviews.step}
+              value={DEFAULT_INPUT.reviews}
+              class="v-range"
+            />
+            <div class="flex justify-between font-mono text-[11px]" style="color: var(--muted);">
+              <span>10</span>
+              <span id="implied-units-hint">≈ {formatInt(initial.estimatedUnits)} units ({DEFAULT_INPUT.boxleiterMultiplier}x)</span>
+              <span>250,000</span>
+            </div>
+          </div>
+
+          <div id="units-control" class="space-y-2 hidden">
+            <div class="flex items-center justify-between gap-2">
+              <label for="input-units" class="text-[13px] font-medium" style="color: var(--ink);">
+                Direct Unit Sales
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input
+                  id="num-units"
+                  name="units_exact"
+                  type="number"
+                  min={SLIDER_BOUNDS.units.min}
+                  max={SLIDER_BOUNDS.units.max}
+                  step="100"
+                  value={DEFAULT_INPUT.units}
+                  class="w-32 rounded-[6px] border px-2.5 py-1 text-right font-mono text-[13px] tabular-nums"
+                  style="background: var(--surface); border-color: var(--hairline); color: var(--ink);"
+                />
+                <span class="font-mono text-[11px]" style="color: var(--muted);">units</span>
+              </div>
+            </div>
+            <input
+              id="input-units"
+              name="units"
+              type="range"
+              min={SLIDER_BOUNDS.units.min}
+              max={SLIDER_BOUNDS.units.max}
+              step={SLIDER_BOUNDS.units.step}
+              value={DEFAULT_INPUT.units}
+              class="v-range"
+            />
+            <div class="flex justify-between font-mono text-[11px]" style="color: var(--muted);">
+              <span>100</span>
+              <span id="implied-reviews-hint">≈ {formatInt(initial.reviews)} paid reviews</span>
+              <span>10,000,000</span>
+            </div>
+          </div>
+
+          <!-- Two-Column Sliders Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4 pt-1">
+            <!-- US Price -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="input-price" class="text-[13px] font-medium" style="color: var(--ink);">US List Price</label>
+                <span id="val-price" class="font-mono text-[13px] font-medium tabular-nums" style="color: var(--ink);">${DEFAULT_INPUT.priceUsd.toFixed(2)}</span>
+              </div>
+              <input
+                id="input-price"
+                name="price_usd"
+                type="range"
+                min={SLIDER_BOUNDS.priceUsd.min}
+                max={SLIDER_BOUNDS.priceUsd.max}
+                step={SLIDER_BOUNDS.priceUsd.step}
+                value={DEFAULT_INPUT.priceUsd}
+                class="v-range"
+              />
+              <div class="flex justify-between font-mono text-[10px]" style="color: var(--muted);">
+                <span>$1.99</span>
+                <span>$69.99</span>
+              </div>
+            </div>
+
+            <!-- Boxleiter Multiplier -->
+            <div id="mult-wrap" class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="input-mult" class="text-[13px] font-medium" style="color: var(--ink);">Boxleiter Multiplier</label>
+                <span id="val-mult" class="font-mono text-[13px] font-medium tabular-nums" style="color: var(--ink);">{DEFAULT_INPUT.boxleiterMultiplier}x</span>
+              </div>
+              <input
+                id="input-mult"
+                name="boxleiter_multiplier"
+                type="range"
+                min={SLIDER_BOUNDS.boxleiterMultiplier.min}
+                max={SLIDER_BOUNDS.boxleiterMultiplier.max}
+                step={SLIDER_BOUNDS.boxleiterMultiplier.step}
+                value={DEFAULT_INPUT.boxleiterMultiplier}
+                class="v-range"
+              />
+              <div class="flex justify-between font-mono text-[10px]" style="color: var(--muted);">
+                <span>20x (Vocal)</span>
+                <span>55x (Casual)</span>
+              </div>
+            </div>
+
+            <!-- Regional Pricing & Discount Avg -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="input-regional" class="text-[13px] font-medium" style="color: var(--ink);">Regional & Sale Discount</label>
+                <span id="val-regional" class="font-mono text-[13px] font-medium tabular-nums" style="color: var(--ink);">-{DEFAULT_INPUT.regionalDiscountPct}%</span>
+              </div>
+              <input
+                id="input-regional"
+                name="regional_discount_pct"
+                type="range"
+                min={SLIDER_BOUNDS.regionalDiscountPct.min}
+                max={SLIDER_BOUNDS.regionalDiscountPct.max}
+                step={SLIDER_BOUNDS.regionalDiscountPct.step}
+                value={DEFAULT_INPUT.regionalDiscountPct}
+                class="v-range"
+              />
+              <div class="flex justify-between font-mono text-[10px]" style="color: var(--muted);">
+                <span>-15% (Launch)</span>
+                <span>-55% (Deep Tail)</span>
+              </div>
+            </div>
+
+            <!-- Refund Rate -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="input-refund" class="text-[13px] font-medium" style="color: var(--ink);">Refund Rate</label>
+                <span id="val-refund" class="font-mono text-[13px] font-medium tabular-nums" style="color: var(--ink);">{DEFAULT_INPUT.refundRatePct}%</span>
+              </div>
+              <input
+                id="input-refund"
+                name="refund_rate_pct"
+                type="range"
+                min={SLIDER_BOUNDS.refundRatePct.min}
+                max={SLIDER_BOUNDS.refundRatePct.max}
+                step={SLIDER_BOUNDS.refundRatePct.step}
+                value={DEFAULT_INPUT.refundRatePct}
+                class="v-range"
+              />
+              <div class="flex justify-between font-mono text-[10px]" style="color: var(--muted);">
+                <span>5% (Low)</span>
+                <span>15% (&lt;2h Risk)</span>
+              </div>
+            </div>
+
+            <!-- VAT / Sales Tax -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="input-vat" class="text-[13px] font-medium" style="color: var(--ink);">Blended VAT / GST</label>
+                <span id="val-vat" class="font-mono text-[13px] font-medium tabular-nums" style="color: var(--ink);">{DEFAULT_INPUT.vatPct}%</span>
+              </div>
+              <input
+                id="input-vat"
+                name="vat_pct"
+                type="range"
+                min={SLIDER_BOUNDS.vatPct.min}
+                max={SLIDER_BOUNDS.vatPct.max}
+                step={SLIDER_BOUNDS.vatPct.step}
+                value={DEFAULT_INPUT.vatPct}
+                class="v-range"
+              />
+              <div class="flex justify-between font-mono text-[10px]" style="color: var(--muted);">
+                <span>8%</span>
+                <span>15%</span>
+              </div>
+            </div>
+
+            <!-- Publisher Split -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="input-pub" class="text-[13px] font-medium" style="color: var(--ink);">Publisher Split (Post-Valve)</label>
+                <span id="val-pub" class="font-mono text-[13px] font-medium tabular-nums" style="color: var(--ink);">{DEFAULT_INPUT.publisherSplitPct}%</span>
+              </div>
+              <input
+                id="input-pub"
+                name="publisher_split_pct"
+                type="range"
+                min={SLIDER_BOUNDS.publisherSplitPct.min}
+                max={SLIDER_BOUNDS.publisherSplitPct.max}
+                step={SLIDER_BOUNDS.publisherSplitPct.step}
+                value={DEFAULT_INPUT.publisherSplitPct}
+                class="v-range"
+              />
+              <div class="flex justify-between font-mono text-[10px]" style="color: var(--muted);">
+                <span>0% (Self-Pub)</span>
+                <span>50%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Valve Tier & US Tax Treaty Selectors -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t" style="border-color: var(--hairline);">
+            <div class="space-y-1.5">
+              <label for="select-valve-tier" class="block text-[12px] font-medium" style="color: var(--ink);">
+                Valve Revenue Share Tier
+              </label>
+              <select
+                id="select-valve-tier"
+                name="valve_tier_mode"
+                class="w-full h-9 rounded-[6px] border px-2.5 font-mono text-[12px]"
+                style="background: var(--surface); border-color: var(--hairline); color: var(--ink);"
+              >
+                <option value="auto" selected>Auto Marginal (30% / 25% &gt;$10M / 20% &gt;$50M)</option>
+                <option value="30">30% Standard (&lt;$10M)</option>
+                <option value="25">25% Override ($10M–$50M)</option>
+                <option value="20">20% Override (&gt;$50M)</option>
+              </select>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="select-withholding" class="block text-[12px] font-medium" style="color: var(--ink);">
+                US Tax Treaty Withholding (34% US Share)
+              </label>
+              <select
+                id="select-withholding"
+                name="withholding_pct"
+                class="w-full h-9 rounded-[6px] border px-2.5 font-mono text-[12px]"
+                style="background: var(--surface); border-color: var(--hairline); color: var(--ink);"
+              >
+                <option value="0" selected>0% — US W-9 or 0% Treaty (UK/DE/CA/JP/PL)</option>
+                <option value="10">10% — Partial Treaty (CN/KR/MX/AU)</option>
+                <option value="30">30% — Non-Treaty / No TIN (BR/AR/SG)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Pane: Live Vercel Monochrome Waterfall Telemetry -->
+        <div class="lg:col-span-6 flex flex-col justify-between" style="border-color: var(--hairline); background: var(--bg);">
+          <div>
+            <!-- Stark Telemetry Summary Header -->
+            <div class="p-5 sm:p-7 border-b" style="background: var(--surface); border-color: var(--hairline);">
+              <div class="flex items-center justify-between gap-2">
+                <span class="v-eyebrow">DEVELOPER NET TAKE-HOME</span>
+                <span id="out-tier-badge" class="font-mono text-[11px] rounded-full border px-2.5 py-0.5" style="border-color: var(--hairline); color: var(--body);">
+                  {initial.valveTierLabel}
+                </span>
+              </div>
+
+              <div class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <div id="out-net-usd" class="text-[36px] sm:text-[44px] font-semibold tracking-[-0.04em] leading-none tabular-nums" style="color: var(--ink);">
+                  {formatUsdExact(initial.developerNetUsd)}
+                </div>
+                <div class="font-mono text-[13px] tabular-nums" style="color: var(--link);">
+                  <span id="out-kept-eff">{initial.keptPctOfEffectiveGross.toFixed(1)}%</span> of effective gross
+                </div>
+              </div>
+
+              <div class="mt-4 grid grid-cols-3 gap-3 pt-4 border-t font-mono" style="border-color: var(--hairline);">
+                <div>
+                  <div class="text-[10px] uppercase" style="color: var(--muted);">Confidence Band</div>
+                  <div id="out-band" class="mt-0.5 text-[12px] font-medium tabular-nums" style="color: var(--ink);">
+                    {formatUsd(initial.lowBandNetUsd)} – {formatUsd(initial.highBandNetUsd)}
+                  </div>
+                </div>
+                <div>
+                  <div class="text-[10px] uppercase" style="color: var(--muted);">Net / Unit</div>
+                  <div id="out-net-unit" class="mt-0.5 text-[12px] font-medium tabular-nums" style="color: var(--ink);">
+                    ${initial.netPerUnitUsd.toFixed(2)}
+                  </div>
+                </div>
+                <div>
+                  <div class="text-[10px] uppercase" style="color: var(--muted);">% of US MSRP</div>
+                  <div id="out-kept-msrp" class="mt-0.5 text-[12px] font-medium tabular-nums" style="color: var(--ink);">
+                    {initial.keptPctOfMsrp.toFixed(1)}%
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Monochrome Waterfall Rows -->
+            <div class="p-5 sm:p-7 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="v-eyebrow">GROSS-TO-NET WATERFALL LEDGER</span>
+                <span id="out-units-label" class="font-mono text-[11px] tabular-nums" style="color: var(--muted);">
+                  {formatInt(initial.estimatedUnits)} est. units
+                </span>
+              </div>
+
+              <div id="waterfall-rows" class="space-y-2.5 text-[13px]">
+                <!-- Row 1: MSRP Gross -->
+                <div class="space-y-1">
+                  <div class="flex justify-between font-mono text-[12px] tabular-nums">
+                    <span style="color: var(--body);">1. List-Price Gross (Units × MSRP)</span>
+                    <span id="wf-msrp" class="font-medium" style="color: var(--ink);">{formatUsdExact(initial.msrpGrossUsd)}</span>
+                  </div>
+                  <div class="h-1.5 w-full rounded-full overflow-hidden" style="background: var(--hairline);">
+                    <div id="bar-msrp" class="h-full rounded-full" style="width: 100%; background: var(--hairline-strong);"></div>
+                  </div>
+                </div>
+
+                <!-- Row 2: Regional & Sale Discount -->
+                <div class="space-y-1">
+                  <div class="flex justify-between font-mono text-[12px] tabular-nums">
+                    <span style="color: var(--body);">2. Regional Pricing &amp; Discounts</span>
+                    <span id="wf-regional" style="color: var(--error);">-{formatUsdExact(initial.regionalDiscountUsd)}</span>
+                  </div>
+                  <div class="h-1.5 w-full rounded-full overflow-hidden" style="background: var(--hairline);">
+                    <div id="bar-effective" class="h-full rounded-full transition-all duration-150" style={`width: ${((initial.effectiveGrossUsd / initial.msrpGrossUsd) * 100).toFixed(1)}%; background: var(--ink);`}></div>
+                  </div>
+                </div>
+
+                <!-- Row 3: Refunds -->
+                <div class="flex justify-between font-mono text-[12px] tabular-nums pt-1">
+                  <span style="color: var(--body);">3. Steam Refunds &amp; Chargebacks</span>
+                  <span id="wf-refunds" style="color: var(--error);">-{formatUsdExact(initial.refundsUsd)}</span>
+                </div>
+
+                <!-- Row 4: VAT / GST -->
+                <div class="flex justify-between font-mono text-[12px] tabular-nums">
+                  <span style="color: var(--body);">4. Global VAT / GST (Pre-Valve)</span>
+                  <span id="wf-vat" style="color: var(--error);">-{formatUsdExact(initial.vatUsd)}</span>
+                </div>
+
+                <!-- Subtotal: Adjusted Gross -->
+                <div class="flex justify-between font-mono text-[12px] tabular-nums py-1.5 border-y" style="border-color: var(--hairline);">
+                  <span class="font-medium" style="color: var(--ink);">Adjusted Gross (Valve Split Basis)</span>
+                  <span id="wf-adjusted" class="font-medium" style="color: var(--ink);">{formatUsdExact(initial.adjustedGrossUsd)}</span>
+                </div>
+
+                <!-- Row 5: Valve Tiered Cut -->
+                <div class="space-y-1">
+                  <div class="flex justify-between font-mono text-[12px] tabular-nums">
+                    <span id="wf-valve-label" style="color: var(--body);">5. Valve Platform Cut ({initial.effectiveValvePct.toFixed(1)}%)</span>
+                    <span id="wf-valve" style="color: var(--error);">-{formatUsdExact(initial.valveCutUsd)}</span>
+                  </div>
+                  <div class="h-1.5 w-full rounded-full overflow-hidden" style="background: var(--hairline);">
+                    <div id="bar-postvalve" class="h-full rounded-full transition-all duration-150" style={`width: ${((initial.postValveNetUsd / initial.msrpGrossUsd) * 100).toFixed(1)}%; background: var(--link);`}></div>
+                  </div>
+                </div>
+
+                <!-- Row 6: US Withholding -->
+                <div class="flex justify-between font-mono text-[12px] tabular-nums">
+                  <span style="color: var(--body);">6. US Tax Treaty Withholding (34% US)</span>
+                  <span id="wf-withholding" style="color: var(--muted);">-{formatUsdExact(initial.withholdingUsd)}</span>
+                </div>
+
+                <!-- Row 7: Publisher Split -->
+                <div class="flex justify-between font-mono text-[12px] tabular-nums">
+                  <span style="color: var(--body);">7. Publisher Revenue Share</span>
+                  <span id="wf-publisher" style="color: var(--muted);">-{formatUsdExact(initial.publisherCutUsd)}</span>
+                </div>
+
+                <!-- Final Developer Net Bar -->
+                <div class="pt-2 border-t space-y-1.5" style="border-color: var(--hairline);">
+                  <div class="flex justify-between font-mono text-[13px] font-medium tabular-nums">
+                    <span style="color: var(--ink);">8. Developer Net Wire</span>
+                    <span id="wf-net" style="color: var(--ink);">{formatUsdExact(initial.developerNetUsd)}</span>
+                  </div>
+                  <div class="h-2.5 w-full rounded-full overflow-hidden" style="background: var(--hairline);">
+                    <div id="bar-net" class="h-full rounded-full transition-all duration-150" style={`width: ${initial.keptPctOfMsrp.toFixed(1)}%; background: var(--primary);`}></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Export & Share Action Bar -->
+          <div class="p-4 sm:px-7 sm:py-4 border-t flex flex-wrap items-center gap-2" style="background: var(--surface); border-color: var(--hairline);">
+            <button id="btn-download-png" type="button" class="v-btn-primary text-[13px] px-4 py-1.5">
+              Download 1200×630 PNG
+            </button>
+            <button id="btn-copy-md" type="button" class="v-btn-secondary text-[12px]">
+              Copy Reddit Table
+            </button>
+            <button id="btn-share-url" type="button" class="v-btn-secondary text-[12px]">
+              Share URL
+            </button>
+            <button id="btn-copy-embed" type="button" class="v-btn-secondary text-[12px] font-mono">
+              &lt;&gt; Embed
+            </button>
+            <span id="action-toast" role="status" aria-live="polite" class="ml-auto font-mono text-[11px]" style="color: var(--link);"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Below-Fold: 10 Programmatic Steam Revenue Scenarios Matrix -->
+    <section class="v-band embed-hide" data-track-sec="scenarios_matrix">
+      <span class="v-crosshair v-crosshair-bl" aria-hidden="true">+</span>
+      <span class="v-crosshair v-crosshair-br" aria-hidden="true">+</span>
+
+      <div class="px-4 sm:px-8 py-7 border-b flex flex-wrap items-end justify-between gap-4" style="border-color: var(--hairline);">
+        <div>
+          <div class="v-eyebrow">BENCHMARK MATRIX · 10 MODELS</div>
+          <h2 class="v-display-lg mt-1.5">Steam revenue by milestone, genre, and deal structure.</h2>
+        </div>
+        <a href="/scenarios/" class="font-mono text-[12px] hover:underline" style="color: var(--link);">
+          View all 10 scenarios →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0" style="border-color: var(--hairline);">
+        {STEAM_SCENARIOS.map((sc) => {
+          const wf = computeSteamWaterfall(sc.input);
+          return (
+            <a
+              href={`/scenarios/${sc.slug}/`}
+              class="group flex flex-col justify-between p-5 border-b sm:border-r transition hover:bg-[var(--surface-alt)]"
+              style="border-color: var(--hairline);"
+            >
+              <div>
+                <div class="flex items-center justify-between gap-1 font-mono text-[11px]" style="color: var(--muted);">
+                  <span>{sc.badge}</span>
+                  <span>${sc.input.priceUsd}</span>
+                </div>
+                <h3 class="mt-2 text-[15px] font-semibold tracking-[-0.02em] leading-snug" style="color: var(--ink);">
+                  {sc.shortTitle}
+                </h3>
+                <div class="mt-3 font-mono text-[20px] font-medium tracking-[-0.03em] tabular-nums" style="color: var(--ink);">
+                  {formatUsd(wf.developerNetUsd)}
+                </div>
+                <div class="font-mono text-[11px] tabular-nums" style="color: var(--muted);">
+                  net · {formatInt(wf.estimatedUnits)} units ({wf.keptPctOfEffectiveGross.toFixed(0)}% kept)
+                </div>
+              </div>
+              <div class="mt-4 font-mono text-[11px] transition group-hover:translate-x-0.5" style="color: var(--link);">
+                Inspect waterfall →
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+
+    <!-- Below-Fold: 6 Deep Steam Economics Guides -->
+    <section class="v-band embed-hide" data-track-sec="guides_grid">
+      <span class="v-crosshair v-crosshair-bl" aria-hidden="true">+</span>
+      <span class="v-crosshair v-crosshair-br" aria-hidden="true">+</span>
+
+      <div class="px-4 sm:px-8 py-7 border-b flex flex-wrap items-end justify-between gap-4" style="border-color: var(--hairline);">
+        <div>
+          <div class="v-eyebrow">STEAM ECONOMICS DOCUMENTATION</div>
+          <h2 class="v-display-lg mt-1.5">Primary-source payout mechanics.</h2>
+        </div>
+        <a href="/guides/" class="font-mono text-[12px] hover:underline" style="color: var(--link);">
+          Read all 6 guides →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0" style="border-color: var(--hairline);">
+        {STEAM_GUIDES.map((g) => (
+          <a
+            href={`/guides/${g.slug}/`}
+            class="group flex flex-col justify-between p-6 border-b md:border-r transition hover:bg-[var(--surface-alt)]"
+            style="border-color: var(--hairline);"
+          >
+            <div>
+              <div class="flex items-center justify-between font-mono text-[11px]" style="color: var(--muted);">
+                <span>{g.category}</span>
+                <span>{g.readTime}</span>
+              </div>
+              <h3 class="mt-2.5 text-[16px] font-semibold tracking-[-0.02em] leading-snug" style="color: var(--ink);">
+                {g.title}
+              </h3>
+              <p class="mt-2 text-[13px] leading-relaxed" style="color: var(--body);">
+                {g.summary}
+              </p>
+            </div>
+            <div class="mt-4 font-mono text-[12px] transition group-hover:translate-x-0.5" style="color: var(--link);">
+              Read guide →
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Who Should Skip + Official Steamworks Primary Sources -->
+    <section class="v-band embed-hide" data-track-sec="methodology_sources">
+      <span class="v-crosshair v-crosshair-bl" aria-hidden="true">+</span>
+      <span class="v-crosshair v-crosshair-br" aria-hidden="true">+</span>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x" style="border-color: var(--hairline);">
+        <div class="lg:col-span-5 p-6 sm:p-8 space-y-3" style="border-color: var(--hairline);">
+          <div class="v-eyebrow">WHEN TO WALK AWAY</div>
+          <h2 class="v-display-md">Who should skip Boxleiter estimation.</h2>
+          <p class="text-[14px] leading-relaxed" style="color: var(--body);">
+            Do not rely on review-to-sales multipliers for Free-to-Play games, microtransaction-heavy titles, or games that distributed thousands of external Steam keys via Humble Bundle or Fanatical. External keys distort total review counts while contributing $0 to Steamworks payouts.
+          </p>
+          <p class="text-[14px] leading-relaxed" style="color: var(--body);">
+            If you already have your own Steamworks CSV, switch the calculator above to <strong>Direct Unit Sales</strong> mode for exact tax, VAT, and publisher-split modeling.
+          </p>
+          <div class="pt-2">
+            <a href="/about/" class="font-mono text-[12px] hover:underline" style="color: var(--link);">
+              Read full waterfall whitepaper →
+            </a>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 p-6 sm:p-8 space-y-4" style="border-color: var(--hairline);">
+          <div class="v-eyebrow">OFFICIAL PRIMARY SOURCES</div>
+          <h2 class="v-display-md">Anchored to Steamworks documentation.</h2>
+          <div class="divide-y border-t border-b" style="border-color: var(--hairline);">
+            {OFFICIAL_SOURCES.map((src) => (
+              <a
+                href={src.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="block py-3 transition hover:opacity-80"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[14px] font-medium" style="color: var(--ink);">{src.title}</span>
+                  <span class="font-mono text-[11px] shrink-0" style="color: var(--link);">partner.steamgames.com ↗</span>
+                </div>
+                <p class="mt-0.5 text-[12px]" style="color: var(--muted);">{src.detail}</p>
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hairline FAQ -->
+    <section class="v-band embed-hide" data-track-sec="faq">
+      <div class="px-4 sm:px-8 py-7 border-b" style="border-color: var(--hairline);">
+        <div class="v-eyebrow">FREQUENT QUESTIONS</div>
+        <h2 class="v-display-lg mt-1.5">Steam payout math, answered directly.</h2>
+      </div>
+      <div class="divide-y" style="border-color: var(--hairline);">
+        {homeFaqs.map((item) => (
+          <details class="group px-4 sm:px-8 py-4">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-medium" style="color: var(--ink);">
+              <span>{item.q}</span>
+              <span class="font-mono text-[16px] transition group-open:rotate-45" style="color: var(--muted);">+</span>
+            </summary>
+            <p class="mt-2.5 max-w-3xl text-[14px] leading-relaxed" style="color: var(--body);">
+              {item.a}
+            </p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <!-- Compact Monochrome Indie Partner Row -->
+    <IndiePartnerRow pos="home_partners" />
+  </div>
+
+  <script>
+    import { computeSteamWaterfall, DEFAULT_INPUT, formatInt, formatUsd, formatUsdExact, type SteamCalcInput, type ValveTierMode } from '../data/steam';
+    import { markLivePreviewOnce, safeCopyText, safeStorageGet, safeStorageSet, trackEvent } from '../lib/checkout-client';
+
+    const STORAGE_KEY = 'snc_state_v1';
+    const state: SteamCalcInput = { ...DEFAULT_INPUT };
+
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
+
+    const modeReviewsBtn = $<HTMLButtonElement>('mode-reviews-btn');
+    const modeUnitsBtn = $<HTMLButtonElement>('mode-units-btn');
+    const reviewsControl = $<HTMLDivElement>('reviews-control');
+    const unitsControl = $<HTMLDivElement>('units-control');
+    const multWrap = $<HTMLDivElement>('mult-wrap');
+
+    const inputReviews = $<HTMLInputElement>('input-reviews');
+    const numReviews = $<HTMLInputElement>('num-reviews');
+    const inputUnits = $<HTMLInputElement>('input-units');
+    const numUnits = $<HTMLInputElement>('num-units');
+    const inputPrice = $<HTMLInputElement>('input-price');
+    const inputMult = $<HTMLInputElement>('input-mult');
+    const inputRegional = $<HTMLInputElement>('input-regional');
+    const inputRefund = $<HTMLInputElement>('input-refund');
+    const inputVat = $<HTMLInputElement>('input-vat');
+    const inputPub = $<HTMLInputElement>('input-pub');
+    const selectValveTier = $<HTMLSelectElement>('select-valve-tier');
+    const selectWithholding = $<HTMLSelectElement>('select-withholding');
+    const toastEl = $<HTMLSpanElement>('action-toast');
+
+    let toastTimer: number | undefined;
+    function showToast(msg: string) {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        if (toastEl) toastEl.textContent = '';
+      }, 2600);
+    }
+
+    function hydrateFromStorageAndUrl() {
+      try {
+        const raw = safeStorageGet('local', STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            Object.assign(state, parsed);
+          }
+        }
+      } catch {}
+
+      try {
+        const sp = new URLSearchParams(location.search);
+        if (sp.get('mode') === 'units' || sp.get('mode') === 'reviews') state.mode = sp.get('mode') as 'units' | 'reviews';
+        if (sp.has('reviews')) state.reviews = Number(sp.get('reviews')) || state.reviews;
+        if (sp.has('units')) state.units = Number(sp.get('units')) || state.units;
+        if (sp.has('price')) state.priceUsd = Number(sp.get('price')) || state.priceUsd;
+        if (sp.has('mult')) state.boxleiterMultiplier = Number(sp.get('mult')) || state.boxleiterMultiplier;
+        if (sp.has('refund')) state.refundRatePct = Number(sp.get('refund')) || state.refundRatePct;
+        if (sp.has('regional')) state.regionalDiscountPct = Number(sp.get('regional')) || state.regionalDiscountPct;
+        if (sp.has('vat')) state.vatPct = Number(sp.get('vat')) || state.vatPct;
+        const tier = sp.get('tier');
+        if (tier === 'auto' || tier === '30' || tier === '25' || tier === '20') state.valveTierMode = tier;
+        if (sp.has('withholding')) {
+          const w = Number(sp.get('withholding'));
+          state.withholdingPct = w === 30 ? 30 : w === 10 ? 10 : 0;
+        }
+        if (sp.has('pub')) state.publisherSplitPct = Number(sp.get('pub')) || 0;
+      } catch {}
+    }
+
+    function syncInputsFromState() {
+      if (inputReviews) inputReviews.value = String(state.reviews);
+      if (numReviews) numReviews.value = String(state.reviews);
+      if (inputUnits) inputUnits.value = String(state.units);
+      if (numUnits) numUnits.value = String(state.units);
+      if (inputPrice) inputPrice.value = String(state.priceUsd);
+      if (inputMult) inputMult.value = String(state.boxleiterMultiplier);
+      if (inputRegional) inputRegional.value = String(state.regionalDiscountPct);
+      if (inputRefund) inputRefund.value = String(state.refundRatePct);
+      if (inputVat) inputVat.value = String(state.vatPct);
+      if (inputPub) inputPub.value = String(state.publisherSplitPct);
+      if (selectValveTier) selectValveTier.value = state.valveTierMode;
+      if (selectWithholding) selectWithholding.value = String(state.withholdingPct);
+
+      const isUnits = state.mode === 'units';
+      if (reviewsControl) reviewsControl.classList.toggle('hidden', isUnits);
+      if (unitsControl) unitsControl.classList.toggle('hidden', !isUnits);
+      if (multWrap) multWrap.style.opacity = isUnits ? '0.45' : '1';
+
+      if (modeReviewsBtn && modeUnitsBtn) {
+        if (isUnits) {
+          modeUnitsBtn.style.background = 'var(--primary)';
+          modeUnitsBtn.style.color = 'var(--on-primary)';
+          modeReviewsBtn.style.background = 'transparent';
+          modeReviewsBtn.style.color = 'var(--body)';
+        } else {
+          modeReviewsBtn.style.background = 'var(--primary)';
+          modeReviewsBtn.style.color = 'var(--on-primary)';
+          modeUnitsBtn.style.background = 'transparent';
+          modeUnitsBtn.style.color = 'var(--body)';
+        }
+      }
+    }
+
+    function render(persist = true) {
+      const wf = computeSteamWaterfall(state);
+      const setText = (id: string, val: string) => {
+        const el = $(id);
+        if (el) el.textContent = val;
+      };
+      const setBar = (id: string, pct: number) => {
+        const el = $(id);
+        if (el) el.style.width = `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`;
+      };
+
+      setText('val-price', `$${wf.priceUsd.toFixed(2)}`);
+      setText('val-mult', `${wf.boxleiterMultiplier}x`);
+      setText('val-regional', `-${state.regionalDiscountPct}%`);
+      setText('val-refund', `${state.refundRatePct}%`);
+      setText('val-vat', `${state.vatPct}%`);
+      setText('val-pub', `${state.publisherSplitPct}%`);
+
+      setText('implied-units-hint', `≈ ${formatInt(wf.estimatedUnits)} units (${wf.boxleiterMultiplier}x)`);
+      setText('implied-reviews-hint', `≈ ${formatInt(wf.reviews)} paid reviews`);
+
+      setText('out-tier-badge', wf.valveTierLabel);
+      setText('out-net-usd', formatUsdExact(wf.developerNetUsd));
+      setText('out-kept-eff', `${wf.keptPctOfEffectiveGross.toFixed(1)}%`);
+      setText('out-band', `${formatUsd(wf.lowBandNetUsd)} – ${formatUsd(wf.highBandNetUsd)}`);
+      setText('out-net-unit', `$${wf.netPerUnitUsd.toFixed(2)}`);
+      setText('out-kept-msrp', `${wf.keptPctOfMsrp.toFixed(1)}%`);
+      setText('out-units-label', `${formatInt(wf.estimatedUnits)} ${wf.mode === 'reviews' ? 'est.' : ''} units`);
+
+      setText('wf-msrp', formatUsdExact(wf.msrpGrossUsd));
+      setText('wf-regional', `-${formatUsdExact(wf.regionalDiscountUsd)}`);
+      setText('wf-refunds', `-${formatUsdExact(wf.refundsUsd)}`);
+      setText('wf-vat', `-${formatUsdExact(wf.vatUsd)}`);
+      setText('wf-adjusted', formatUsdExact(wf.adjustedGrossUsd));
+      setText('wf-valve-label', `5. Valve Platform Cut (${wf.effectiveValvePct.toFixed(1)}%)`);
+      setText('wf-valve', `-${formatUsdExact(wf.valveCutUsd)}`);
+      setText('wf-withholding', `-${formatUsdExact(wf.withholdingUsd)}`);
+      setText('wf-publisher', `-${formatUsdExact(wf.publisherCutUsd)}`);
+      setText('wf-net', formatUsdExact(wf.developerNetUsd));
+
+      const base = wf.msrpGrossUsd > 0 ? wf.msrpGrossUsd : 1;
+      setBar('bar-effective', (wf.effectiveGrossUsd / base) * 100);
+      setBar('bar-postvalve', (wf.postValveNetUsd / base) * 100);
+      setBar('bar-net', (wf.developerNetUsd / base) * 100);
+
+      if (persist) {
+        safeStorageSet('local', STORAGE_KEY, JSON.stringify(state));
+      }
+      return wf;
+    }
+
+    function onUserChange() {
+      markLivePreviewOnce('steam_calc_interact');
+      render(true);
+    }
+
+    modeReviewsBtn?.addEventListener('click', () => {
+      state.mode = 'reviews';
+      syncInputsFromState();
+      onUserChange();
+    });
+    modeUnitsBtn?.addEventListener('click', () => {
+      state.mode = 'units';
+      syncInputsFromState();
+      onUserChange();
+    });
+
+    inputReviews?.addEventListener('input', () => {
+      state.reviews = Number(inputReviews.value) || 10;
+      if (numReviews) numReviews.value = String(state.reviews);
+      onUserChange();
+    });
+    numReviews?.addEventListener('input', () => {
+      state.reviews = Number(numReviews.value) || 10;
+      if (inputReviews) inputReviews.value = String(state.reviews);
+      onUserChange();
+    });
+
+    inputUnits?.addEventListener('input', () => {
+      state.units = Number(inputUnits.value) || 100;
+      if (numUnits) numUnits.value = String(state.units);
+      onUserChange();
+    });
+    numUnits?.addEventListener('input', () => {
+      state.units = Number(numUnits.value) || 100;
+      if (inputUnits) inputUnits.value = String(state.units);
+      onUserChange();
+    });
+
+    inputPrice?.addEventListener('input', () => { state.priceUsd = Number(inputPrice.value); onUserChange(); });
+    inputMult?.addEventListener('input', () => { state.boxleiterMultiplier = Number(inputMult.value); onUserChange(); });
+    inputRegional?.addEventListener('input', () => { state.regionalDiscountPct = Number(inputRegional.value); onUserChange(); });
+    inputRefund?.addEventListener('input', () => { state.refundRatePct = Number(inputRefund.value); onUserChange(); });
+    inputVat?.addEventListener('input', () => { state.vatPct = Number(inputVat.value); onUserChange(); });
+    inputPub?.addEventListener('input', () => { state.publisherSplitPct = Number(inputPub.value); onUserChange(); });
+    selectValveTier?.addEventListener('change', () => { state.valveTierMode = selectValveTier.value as ValveTierMode; onUserChange(); });
+    selectWithholding?.addEventListener('change', () => {
+      const w = Number(selectWithholding.value);
+      state.withholdingPct = w === 30 ? 30 : w === 10 ? 10 : 0;
+      onUserChange();
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.genre-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.boxleiterMultiplier = Number(btn.dataset.mult) || 35;
+        state.refundRatePct = Number(btn.dataset.refund) || 8;
+        state.regionalDiscountPct = Number(btn.dataset.regional) || 28;
+        state.priceUsd = Number(btn.dataset.price) || 19.99;
+        const noteEl = $('preset-note');
+        if (noteEl && btn.dataset.note) noteEl.textContent = btn.dataset.note;
+        document.querySelectorAll<HTMLButtonElement>('.genre-preset-btn').forEach((b) => {
+          const active = b === btn;
+          b.style.background = active ? 'var(--primary)' : 'var(--surface)';
+          b.style.color = active ? 'var(--on-primary)' : 'var(--body)';
+          b.style.borderColor = active ? 'var(--primary)' : 'var(--hairline)';
+        });
+        syncInputsFromState();
+        onUserChange();
+      });
+    });
+
+    function buildShareableUrl(embed = false): string {
+      const p = new URLSearchParams();
+      if (embed) p.set('embed', '1');
+      p.set('mode', state.mode);
+      if (state.mode === 'reviews') p.set('reviews', String(state.reviews));
+      else p.set('units', String(state.units));
+      p.set('price', String(state.priceUsd));
+      p.set('mult', String(state.boxleiterMultiplier));
+      p.set('refund', String(state.refundRatePct));
+      p.set('regional', String(state.regionalDiscountPct));
+      p.set('vat', String(state.vatPct));
+      p.set('tier', state.valveTierMode);
+      p.set('withholding', String(state.withholdingPct));
+      p.set('pub', String(state.publisherSplitPct));
+      return `${location.origin}/?${p.toString()}${embed ? '' : '#calculator'}`;
+    }
+
+    // 1200x630 HD PNG Revenue Waterfall Card Export
+    $('btn-download-png')?.addEventListener('click', () => {
+      const wf = computeSteamWaterfall(state);
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 630;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Vercel monochrome dark architectural canvas
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, 1200, 630);
+
+      // Subtle architectural grid border + crosshairs
+      ctx.strokeStyle = '#242424';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(48, 42, 1104, 546);
+      ctx.beginPath();
+      ctx.moveTo(48, 130);
+      ctx.lineTo(1152, 130);
+      ctx.moveTo(640, 130);
+      ctx.lineTo(640, 588);
+      ctx.stroke();
+
+      // Header triangle logo + title
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(86, 72);
+      ctx.lineTo(104, 102);
+      ctx.lineTo(68, 102);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.font = '600 22px Inter, -apple-system, sans-serif';
+      ctx.fillText('SteamNetCalc', 118, 95);
+
+      ctx.fillStyle = '#888888';
+      ctx.font = '400 15px monospace';
+      ctx.fillText('STEAM NET REVENUE WATERFALL TELEMETRY · STEAMNETCALC.COM', 580, 93);
+
+      // Left column: Big Net Revenue KPI
+      ctx.fillStyle = '#888888';
+      ctx.font = '500 14px monospace';
+      ctx.fillText('ESTIMATED DEVELOPER NET TAKE-HOME', 82, 185);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 68px Inter, -apple-system, sans-serif';
+      ctx.fillText(formatUsdExact(wf.developerNetUsd), 80, 265);
+
+      ctx.fillStyle = '#3291ff';
+      ctx.font = '500 20px monospace';
+      ctx.fillText(`${wf.keptPctOfEffectiveGross.toFixed(1)}% of effective gross  ·  $${wf.netPerUnitUsd.toFixed(2)} / unit`, 82, 308);
+
+      ctx.fillStyle = '#a1a1a1';
+      ctx.font = '400 16px monospace';
+      const modeLine =
+        wf.mode === 'reviews'
+          ? `${formatInt(wf.reviews)} Paid Reviews × ${wf.boxleiterMultiplier}x = ${formatInt(wf.estimatedUnits)} Units`
+          : `${formatInt(wf.estimatedUnits)} Direct Units Sold`;
+      ctx.fillText(modeLine, 82, 368);
+      ctx.fillText(`US List Price: $${wf.priceUsd.toFixed(2)}  ·  ${wf.valveTierLabel}`, 82, 398);
+      ctx.fillText(`Confidence Band: ${formatUsd(wf.lowBandNetUsd)} – ${formatUsd(wf.highBandNetUsd)}`, 82, 428);
+
+      ctx.fillStyle = '#666666';
+      ctx.font = '400 13px monospace';
+      ctx.fillText('Generated locally at https://steamnetcalc.com', 82, 548);
+
+      // Right column: Waterfall Breakdown
+      const rows: [string, string, string][] = [
+        ['List-Price Gross', formatUsdExact(wf.msrpGrossUsd), '#ededed'],
+        ['Regional & Discounts', `-${formatUsdExact(wf.regionalDiscountUsd)}`, '#f87171'],
+        ['Refunds & Chargebacks', `-${formatUsdExact(wf.refundsUsd)}`, '#f87171'],
+        ['Blended VAT / GST', `-${formatUsdExact(wf.vatUsd)}`, '#f87171'],
+        ['Adjusted Gross Basis', formatUsdExact(wf.adjustedGrossUsd), '#ffffff'],
+        [`Valve Cut (${wf.effectiveValvePct.toFixed(1)}%)`, `-${formatUsdExact(wf.valveCutUsd)}`, '#f87171'],
+        ['US Withholding (34% US)', `-${formatUsdExact(wf.withholdingUsd)}`, '#a1a1a1'],
+        ['Publisher Split', `-${formatUsdExact(wf.publisherCutUsd)}`, '#a1a1a1'],
+        ['Developer Net Wire', formatUsdExact(wf.developerNetUsd), '#50e3c2'],
+      ];
+
+      let y = 185;
+      for (const [label, val, color] of rows) {
+        ctx.fillStyle = '#a1a1a1';
+        ctx.font = '400 15px monospace';
+        ctx.fillText(label, 672, y);
+        ctx.fillStyle = color;
+        ctx.font = '600 16px monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(val, 1120, y);
+        ctx.textAlign = 'left';
+        y += 42;
+      }
+
+      const a = document.createElement('a');
+      a.download = `steamnetcalc-waterfall-${wf.mode === 'reviews' ? `${wf.reviews}rev` : `${wf.estimatedUnits}units`}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      trackEvent('preview_download', 'png_waterfall');
+      showToast('1200×630 PNG downloaded');
+    });
+
+    // Copy Reddit r/gamedev Markdown Table
+    $('btn-copy-md')?.addEventListener('click', async () => {
+      const wf = computeSteamWaterfall(state);
+      const md = [
+        `| Steam Revenue Waterfall | Amount (USD) | Notes |`,
+        `| :--- | ---: | :--- |`,
+        `| List-Price Gross | ${formatUsdExact(wf.msrpGrossUsd)} | ${formatInt(wf.estimatedUnits)} units × $${wf.priceUsd.toFixed(2)} |`,
+        `| Regional & Sale Discounts | -${formatUsdExact(wf.regionalDiscountUsd)} | -${state.regionalDiscountPct}% avg |`,
+        `| Refunds & Chargebacks | -${formatUsdExact(wf.refundsUsd)} | ${state.refundRatePct}% rate |`,
+        `| Global VAT / GST | -${formatUsdExact(wf.vatUsd)} | ${state.vatPct}% blended |`,
+        `| **Adjusted Gross** | **${formatUsdExact(wf.adjustedGrossUsd)}** | Valve split basis |`,
+        `| Valve Platform Cut | -${formatUsdExact(wf.valveCutUsd)} | ${wf.effectiveValvePct.toFixed(1)}% (${wf.valveTierLabel}) |`,
+        `| US Tax Withholding | -${formatUsdExact(wf.withholdingUsd)} | ${state.withholdingPct}% on 34% US share |`,
+        `| Publisher Split | -${formatUsdExact(wf.publisherCutUsd)} | ${state.publisherSplitPct}% post-Valve |`,
+        `| **Developer Net Wire** | **${formatUsdExact(wf.developerNetUsd)}** | **${wf.keptPctOfEffectiveGross.toFixed(1)}% of effective gross** |`,
+        ``,
+        `Modeled with [SteamNetCalc](${buildShareableUrl(false)})`,
+      ].join('\n');
+      const ok = await safeCopyText(md);
+      trackEvent('preview_download', 'reddit_markdown');
+      showToast(ok ? 'Reddit Markdown table copied' : 'Copy failed');
+    });
+
+    // Share URL with navigator.share fallback
+    $('btn-share-url')?.addEventListener('click', async () => {
+      const url = buildShareableUrl(false);
+      const wf = computeSteamWaterfall(state);
+      const shareText = `Steam Net Revenue Estimate: ${formatUsdExact(wf.developerNetUsd)} net (${formatInt(wf.estimatedUnits)} units @ $${wf.priceUsd.toFixed(2)})`;
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: 'SteamNetCalc Revenue Waterfall', text: shareText, url });
+          showToast('Shared');
+          return;
+        } catch {}
+      }
+      const ok = await safeCopyText(url);
+      showToast(ok ? 'Share URL copied' : 'Copy failed');
+    });
+
+    // Copy Embed Iframe
+    $('btn-copy-embed')?.addEventListener('click', async () => {
+      const embedUrl = buildShareableUrl(true);
+      const snippet = `<iframe src="${embedUrl}" width="100%" height="780" frameborder="0" loading="lazy" title="SteamNetCalc Steam Revenue Calculator"></iframe>`;
+      const ok = await safeCopyText(snippet);
+      trackEvent('preview_download', 'embed_snippet');
+      showToast(ok ? 'Embed iframe copied' : 'Copy failed');
+    });
+
+    hydrateFromStorageAndUrl();
+    syncInputsFromState();
+    render(false);
+  </script>
+</BaseLayout>

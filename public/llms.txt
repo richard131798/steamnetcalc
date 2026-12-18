@@ -1,0 +1,42 @@
+# SteamNetCalc
+
+> Steam Net Revenue & Boxleiter Calculator — gross-to-net payout telemetry for indie game studios and publishers.
+
+## Interactive Tool
+- [Steam Net Revenue Calculator](https://steamnetcalc.com/#calculator): Browser-local Boxleiter & direct-unit waterfall calculator covering regional pricing, refunds, VAT/GST, Valve 30%/25%/20% tiers ($10M / $50M thresholds), W-8BEN US tax treaty withholding, and publisher splits. Supports 1200x630 HD PNG export, Reddit Markdown table copy, shareable URLs, and `?embed=1` iframes.
+
+## Steam Revenue Benchmark Scenarios
+- [All 10 Steam Revenue Scenarios](https://steamnetcalc.com/scenarios/): Milestone, genre, and publisher-split benchmarks
+- [100 Steam Reviews Revenue](https://steamnetcalc.com/scenarios/100-steam-reviews-revenue/)
+- [500 Steam Reviews Revenue](https://steamnetcalc.com/scenarios/500-steam-reviews-revenue/)
+- [1,000 Steam Reviews Revenue](https://steamnetcalc.com/scenarios/1000-steam-reviews-revenue/)
+- [5,000 Steam Reviews Revenue](https://steamnetcalc.com/scenarios/5000-steam-reviews-revenue/)
+- [10,000 Steam Reviews Revenue](https://steamnetcalc.com/scenarios/10000-steam-reviews-revenue/)
+- [Indie Roguelike Steam Revenue](https://steamnetcalc.com/scenarios/indie-roguelike-revenue/)
+- [Cozy & Farming Sim Steam Revenue](https://steamnetcalc.com/scenarios/cozy-sim-steam-revenue/)
+- [Short Indie Horror Steam Revenue](https://steamnetcalc.com/scenarios/horror-game-steam-revenue/)
+- [Strategy & Colony Sim Steam Revenue](https://steamnetcalc.com/scenarios/strategy-4x-steam-revenue/)
+- [Publisher-Funded Indie Revenue Split](https://steamnetcalc.com/scenarios/publisher-deal-steam-revenue/)
+
+## Steam Economics Guides
+- [All 6 Steam Economics Guides](https://steamnetcalc.com/guides/): Deep methodology and tax/fee mechanics
+- [Boxleiter Method Accuracy (20x–55x)](https://steamnetcalc.com/guides/boxleiter-method-accuracy/)
+- [Valve 30%, 25%, and 20% Revenue Share Tiers](https://steamnetcalc.com/guides/valve-revenue-share-tiers/)
+- [Steam VAT, Sales Tax, and W-8BEN Withholding](https://steamnetcalc.com/guides/steam-vat-tax-withholding/)
+- [Regional Pricing and Launch Discount Math](https://steamnetcalc.com/guides/steam-regional-pricing-discounts/)
+- [Steam Refund Rate Benchmarks](https://steamnetcalc.com/guides/steam-refund-rate-benchmarks/)
+- [Indie Publisher Revenue Split & Recoupment](https://steamnetcalc.com/guides/indie-publisher-revenue-split/)
+
+## Methodology & Compliance
+- [Methodology & About](https://steamnetcalc.com/about/): Steamworks waterfall specification, Boxleiter caveats, and Data Honesty Policy
+- [Privacy Policy](https://steamnetcalc.com/privacy/)
+- [Terms of Service](https://steamnetcalc.com/terms/)
+- [Affiliate Disclosure & Refund Policy](https://steamnetcalc.com/refund/)
+
+## Agentic & Read-Only MCP Discovery
+- [AI Catalog (ARD 1.0)](https://steamnetcalc.com/.well-known/ai-catalog.json)
+- [MCP Server Card](https://steamnetcalc.com/mcp/server-card)
+- [Read-Only MCP Endpoint](https://steamnetcalc.com/mcp): Exposes `calculate_steam_net_revenue`, `estimate_sales_from_reviews`, and `lookup_steam_scenario`
+
+## Contact
+- Email: rev@steamnetcalc.com

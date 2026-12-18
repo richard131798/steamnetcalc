@@ -1,0 +1,214 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import IndiePartnerRow from '../../components/IndiePartnerRow.astro';
+import { SITE } from '../../config/site';
+import {
+  OFFICIAL_SOURCES,
+  STEAM_GUIDES,
+  buildCalcQuery,
+  getGuideBySlug,
+  type SteamGuide,
+} from '../../data/steam';
+
+export function getStaticPaths() {
+  return STEAM_GUIDES.map((g) => ({
+    params: { slug: g.slug },
+    props: { guide: g },
+  }));
+}
+
+interface Props {
+  guide: SteamGuide;
+}
+
+const { guide } = Astro.props;
+const ctaHref = buildCalcQuery(guide.ctaPreset);
+const related = guide.relatedSlugs
+  .map((s) => getGuideBySlug(s))
+  .filter((x): x is SteamGuide => Boolean(x));
+
+const articleLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: guide.title,
+  description: guide.metaDesc,
+  datePublished: guide.updatedAt,
+  dateModified: guide.updatedAt,
+  author: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+  },
+  mainEntityOfPage: `${SITE.url}/guides/${guide.slug}/`,
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Guides', item: `${SITE.url}/guides/` },
+    { '@type': 'ListItem', position: 3, name: guide.shortTitle, item: `${SITE.url}/guides/${guide.slug}/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={guide.metaTitle}
+  description={guide.metaDesc}
+  jsonLd={[articleLd, breadcrumbLd]}
+  nextSteps={[
+    {
+      href: ctaHref,
+      label: 'INTERACTIVE MODEL',
+      title: guide.ctaLabel.replace(/\s*→\s*$/, ''),
+      desc: 'Run these exact parameters inside the browser-local SteamNetCalc waterfall.',
+    },
+    {
+      href: '/scenarios/',
+      label: 'BENCHMARKS',
+      title: '10 Steam Revenue Scenarios',
+      desc: 'See how 100 to 10,000 review milestones behave across genres.',
+    },
+    {
+      href: '/about/',
+      label: 'WHITEPAPER',
+      title: 'Methodology & Official Sources',
+      desc: 'Verify our waterfall formulas against Steamworks documentation.',
+    },
+  ]}
+>
+  <div class="v-frame">
+    <!-- Guide Header -->
+    <article>
+      <header class="v-band px-4 sm:px-8 py-9">
+        <span class="v-crosshair v-crosshair-bl" aria-hidden="true">+</span>
+        <span class="v-crosshair v-crosshair-br" aria-hidden="true">+</span>
+
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px]" style="color: var(--muted);">
+          <a href="/" class="hover:underline">Home</a>
+          <span>/</span>
+          <a href="/guides/" class="hover:underline">Guides</a>
+          <span>/</span>
+          <span style="color: var(--ink);">{guide.category}</span>
+        </div>
+
+        <h1 class="v-display-xl mt-3 max-w-4xl">{guide.title}.</h1>
+        <p class="mt-3 max-w-3xl text-[16px] leading-relaxed" style="color: var(--body);">
+          {guide.summary}
+        </p>
+
+        <div class="mt-5 flex flex-wrap items-center gap-4">
+          <a href={ctaHref} class="v-btn-primary">{guide.ctaLabel}</a>
+          <span class="font-mono text-[12px]" style="color: var(--muted);">
+            {guide.readTime} · Last verified {guide.updatedAt}
+          </span>
+        </div>
+      </header>
+
+      <!-- Guide Body -->
+      <div class="v-band px-4 sm:px-8 py-9">
+        <div class="max-w-3xl space-y-10">
+          {guide.sections.map((sec) => (
+            <section class="space-y-4">
+              <h2 class="v-display-lg">{sec.heading}</h2>
+              {sec.paragraphs.map((p) => (
+                <p class="text-[15px] leading-[1.75]" style="color: var(--body);">{p}</p>
+              ))}
+
+              {sec.table && (
+                <div class="overflow-x-auto rounded-[6px] border" style="border-color: var(--hairline);">
+                  <table class="w-full text-left border-collapse text-[13px]">
+                    <thead>
+                      <tr class="border-b font-mono text-[11px] uppercase" style="border-color: var(--hairline); background: var(--surface-alt); color: var(--muted);">
+                        {sec.table.headers.map((h) => (
+                          <th class="py-2.5 px-3.5 font-medium">{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y" style="border-color: var(--hairline);">
+                      {sec.table.rows.map((row) => (
+                        <tr style="border-color: var(--hairline);">
+                          {row.map((cell, ci) => (
+                            <td
+                              class={`py-2.5 px-3.5 ${ci === 0 ? 'font-medium' : 'font-mono text-[12px]'}`}
+                              style={`color: ${ci === 0 ? 'var(--ink)' : 'var(--body)'};`}
+                            >
+                              {cell}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {sec.bullets && (
+                <ul class="space-y-2 text-[14px] leading-relaxed" style="color: var(--body);">
+                  {sec.bullets.map((b) => (
+                    <li class="flex gap-2.5">
+                      <span class="font-mono text-[12px] mt-0.5" style="color: var(--link);">→</span>
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+
+          <!-- Who Should Skip Callout -->
+          <div class="rounded-[6px] border p-5 space-y-1.5" style="border-color: var(--hairline); background: var(--surface-alt);">
+            <div class="v-eyebrow">WHO SHOULD SKIP / WHEN TO WALK AWAY</div>
+            <p class="text-[14px] leading-relaxed" style="color: var(--body);">{guide.whoShouldSkip}</p>
+          </div>
+
+          <!-- Primary Sources -->
+          <div class="pt-6 border-t space-y-3" style="border-color: var(--hairline);">
+            <div class="v-eyebrow">PRIMARY STEAMWORKS REFERENCES</div>
+            <ul class="space-y-2 text-[13px]">
+              {OFFICIAL_SOURCES.map((src) => (
+                <li>
+                  <a href={src.url} target="_blank" rel="noopener noreferrer" class="hover:underline" style="color: var(--link);">
+                    {src.title} ↗
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Related Guides -->
+    {related.length > 0 && (
+      <section class="v-band">
+        <div class="px-4 sm:px-8 py-5 border-b" style="border-color: var(--hairline);">
+          <div class="v-eyebrow">RELATED ECONOMICS GUIDES</div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x" style="border-color: var(--hairline);">
+          {related.map((rel) => (
+            <a
+              href={`/guides/${rel.slug}/`}
+              class="p-5 transition hover:bg-[var(--surface-alt)] flex flex-col justify-between"
+              style="border-color: var(--hairline);"
+            >
+              <div>
+                <div class="font-mono text-[11px]" style="color: var(--muted);">{rel.category}</div>
+                <div class="mt-1.5 text-[15px] font-semibold" style="color: var(--ink);">{rel.title}</div>
+              </div>
+              <div class="mt-3 font-mono text-[12px]" style="color: var(--link);">Read guide →</div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <IndiePartnerRow pos={`guide_${guide.slug}`} heading="Studio Infrastructure & Tax Tools" limit={3} />
+  </div>
+</BaseLayout>

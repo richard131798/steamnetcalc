@@ -1,0 +1,29 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+---
+<BaseLayout title={`Page Not Found | ${SITE.name}`} noindex={true} pageType="404">
+  <div class="v-frame">
+    <section class="v-band px-4 sm:px-8 py-24 text-center space-y-4">
+      <div class="v-eyebrow">HTTP 404</div>
+      <h1 class="v-display-xl">Page not found.</h1>
+      <p class="text-[15px] max-w-md mx-auto" style="color: var(--body);">
+        The Steam revenue benchmark or guide you requested moved or does not exist.
+      </p>
+      <div class="pt-2 flex flex-wrap justify-center gap-3">
+        <a href={SITE.primaryCtaHref} class="v-btn-primary">Open Steam Calculator</a>
+        <a href="/scenarios/" class="v-btn-secondary">Browse 10 Scenarios</a>
+      </div>
+    </section>
+  </div>
+  <script is:inline>
+    (function () {
+      try {
+        var n = Number(sessionStorage.getItem('_404_cnt') || '0');
+        if (n >= 5) return;
+        sessionStorage.setItem('_404_cnt', String(n + 1));
+      } catch (e) {}
+      fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ type: 'not_found', path: location.pathname }) }).catch(function () {});
+    })();
+  </script>
+</BaseLayout>

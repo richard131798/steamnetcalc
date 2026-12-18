@@ -1,0 +1,53 @@
+---
+import { SITE } from '../config/site';
+
+interface Props {
+  pos?: string;
+  heading?: string;
+  limit?: number;
+}
+
+const { pos = 'home_partners', heading = 'Indie Studio Infrastructure & Tax Stack', limit = 5 } = Astro.props;
+const affiliates = SITE.defaultAffiliates.filter((a) => a.enabled).slice(0, limit);
+---
+
+<section class="v-band embed-hide" data-track-sec="affiliate_partners">
+  <span class="v-crosshair v-crosshair-tl" aria-hidden="true">+</span>
+  <span class="v-crosshair v-crosshair-tr" aria-hidden="true">+</span>
+  <div class="px-4 sm:px-8 py-6 border-b flex flex-wrap items-center justify-between gap-2" style="border-color: var(--hairline);">
+    <div>
+      <div class="v-eyebrow">VERIFIED INDIE STACK</div>
+      <h2 class="mt-1 text-[20px] font-semibold tracking-[-0.03em]" style="color: var(--ink);">{heading}</h2>
+    </div>
+    <p class="font-mono text-[11px]" style="color: var(--muted);">
+      FTC Disclosure: Partner links below may earn a referral fee at zero extra cost. <a href="/refund/" class="underline" style="color: var(--body);">Details</a>
+    </p>
+  </div>
+  <div class={`grid grid-cols-1 ${affiliates.length >= 5 ? 'sm:grid-cols-2 lg:grid-cols-5' : 'sm:grid-cols-3'} divide-y sm:divide-y-0 sm:divide-x`} style="border-color: var(--hairline);">
+    {affiliates.map((item) => (
+      <a
+        href={`/api/go?slug=${encodeURIComponent(item.slug)}&pos=${encodeURIComponent(pos)}`}
+        target="_blank"
+        rel="sponsored nofollow noopener"
+        class="group flex flex-col justify-between p-5 transition hover:bg-[var(--surface-alt)]"
+        style="border-color: var(--hairline);"
+      >
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[11px] uppercase tracking-wide" style="color: var(--muted);">{item.badge}</span>
+            <span class="font-mono text-[11px]" style="color: var(--muted);">{item.priceHint}</span>
+          </div>
+          <div class="mt-2 text-[15px] font-semibold tracking-[-0.02em]" style="color: var(--ink);">
+            {item.name}
+          </div>
+          <p class="mt-1.5 text-[12px] leading-relaxed" style="color: var(--body);">
+            {item.desc}
+          </p>
+        </div>
+        <div class="mt-4 font-mono text-[12px] font-medium transition group-hover:translate-x-0.5" style="color: var(--link);">
+          {item.ctaLabel}
+        </div>
+      </a>
+    ))}
+  </div>
+</section>

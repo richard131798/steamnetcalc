@@ -1,0 +1,301 @@
+@import "tailwindcss";
+@source "../../node_modules/@mf/core/src/admin";
+@source "../../node_modules/@mf/core/src/legal";
+
+@layer base {
+  :root,
+  [data-theme="light"] {
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --surface-alt: #f5f5f5;
+    --ink: #171717;
+    --body: #4d4d4d;
+    --muted: #767676;
+    --hairline: #ebebeb;
+    --hairline-strong: #c9c9c9;
+    --border: var(--hairline);
+    --primary: #171717;
+    --on-primary: #ffffff;
+    --accent: #171717;
+    --accent-ink: #ffffff;
+    --link: #0070f3;
+    --link-deep: #0761d1;
+    --error: #dc2626;
+    --warning: #d97706;
+    --success: #0070f3;
+    --radius: 6px;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+
+    /* Aliases for @mf/core legal/admin compatibility */
+    --bg-ivory: var(--bg);
+    --bg-paper: var(--surface);
+    --ink-primary: var(--ink);
+    --ink-muted: var(--body);
+    --accent-sage: var(--link);
+    --accent-gold: var(--ink);
+    --border-warm: var(--hairline);
+  }
+
+  [data-theme="dark"] {
+    --bg: #000000;
+    --surface: #0a0a0a;
+    --surface-alt: #141414;
+    --ink: #ededed;
+    --body: #a1a1a1;
+    --muted: #808080;
+    --hairline: #242424;
+    --hairline-strong: #444444;
+    --border: var(--hairline);
+    --primary: #ffffff;
+    --on-primary: #000000;
+    --accent: #ffffff;
+    --accent-ink: #000000;
+    --link: #3291ff;
+    --link-deep: #52a8ff;
+    --error: #f87171;
+    --warning: #f5a623;
+    --success: #3291ff;
+  }
+
+  html {
+    background-color: var(--bg);
+    color: var(--ink);
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "ss02";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  ::selection {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+}
+
+/* Vercel Architectural Grid Frame & Corner Crosshairs */
+.v-frame {
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+  border-left: 1px solid var(--hairline);
+  border-right: 1px solid var(--hairline);
+  background: var(--surface);
+  position: relative;
+}
+
+.v-band {
+  position: relative;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.v-crosshair {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  pointer-events: none;
+  z-index: 10;
+  color: var(--hairline-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  user-select: none;
+}
+
+.v-crosshair-tl { top: -6px; left: -6px; }
+.v-crosshair-tr { top: -6px; right: -6px; }
+.v-crosshair-bl { bottom: -6px; left: -6px; }
+.v-crosshair-br { bottom: -6px; right: -6px; }
+
+/* Subtle Vercel Hero-Scale Mesh Gradient Backdrop */
+.v-hero-mesh {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.v-hero-mesh::before {
+  content: "";
+  position: absolute;
+  top: -120px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 960px;
+  height: 360px;
+  background: radial-gradient(circle at 20% 40%, rgba(0, 124, 240, 0.14), transparent 52%),
+              radial-gradient(circle at 50% 30%, rgba(121, 40, 202, 0.11), transparent 50%),
+              radial-gradient(circle at 80% 45%, rgba(255, 0, 128, 0.10), transparent 48%),
+              radial-gradient(circle at 65% 70%, rgba(249, 203, 40, 0.09), transparent 50%);
+  filter: blur(42px);
+}
+
+[data-theme="dark"] .v-hero-mesh::before {
+  background: radial-gradient(circle at 20% 40%, rgba(0, 124, 240, 0.22), transparent 52%),
+              radial-gradient(circle at 50% 30%, rgba(121, 40, 202, 0.18), transparent 50%),
+              radial-gradient(circle at 80% 45%, rgba(255, 0, 128, 0.15), transparent 48%),
+              radial-gradient(circle at 65% 70%, rgba(0, 223, 216, 0.12), transparent 50%);
+}
+
+/* Vercel Typography Helpers */
+.v-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.v-display-xl {
+  font-size: clamp(2rem, 4.2vw, 3rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+  color: var(--ink);
+}
+
+.v-display-lg {
+  font-size: clamp(1.5rem, 2.8vw, 2rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+
+.v-display-md {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+/* Buttons */
+.v-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  border-radius: 9999px;
+  padding: 0.5rem 1.125rem;
+  transition: opacity 150ms ease, transform 150ms ease;
+  cursor: pointer;
+}
+
+.v-btn-primary:hover {
+  opacity: 0.86;
+}
+
+.v-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  border-radius: 6px;
+  padding: 0.45rem 0.9rem;
+  transition: border-color 150ms ease, background-color 150ms ease;
+  cursor: pointer;
+}
+
+.v-btn-secondary:hover {
+  border-color: var(--hairline-strong);
+  background: var(--surface-alt);
+}
+
+.ui-btn-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: 9999px;
+}
+
+/* Monochrome Range Sliders */
+input[type="range"].v-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: var(--hairline);
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].v-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: var(--primary);
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--primary);
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+input[type="range"].v-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"].v-range::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: var(--primary);
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--primary);
+  cursor: pointer;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Legal pages prose styling compatibility */
+.prose-legal h1 { font-size: 2rem; font-weight: 600; letter-spacing: -0.04em; margin-bottom: 1rem; }
+.prose-legal h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; margin-top: 2rem; margin-bottom: 0.75rem; }
+.prose-legal p { color: var(--body); line-height: 1.7; margin-bottom: 1rem; }
+
+@media print {
+  header, footer, nav, .no-print, button {
+    display: none !important;
+  }
+  html, body {
+    background: #ffffff !important;
+    color: #171717 !important;
+  }
+}

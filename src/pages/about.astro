@@ -1,0 +1,116 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+import { OFFICIAL_SOURCES, US_REVENUE_SHARE, VALVE_TIER_2_THRESHOLD, VALVE_TIER_3_THRESHOLD } from '../data/steam';
+
+const aboutLd = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: `Methodology & About ${SITE.name}`,
+  url: `${SITE.url}/about/`,
+  mainEntity: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+    logo: `${SITE.url}/og-cover.png`,
+    email: SITE.email,
+    description: SITE.description,
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Methodology & About', item: `${SITE.url}/about/` },
+  ],
+};
+---
+
+<BaseLayout
+  title="Methodology & About | SteamNetCalc"
+  description="Transparent Steamworks 30/25/20% revenue waterfall formulas, Boxleiter multiplier caveats, Data Honesty Policy, and changelog for SteamNetCalc."
+  jsonLd={[aboutLd, breadcrumbLd]}
+>
+  <div class="v-frame">
+    <section class="v-band px-4 sm:px-8 py-10">
+      <span class="v-crosshair v-crosshair-bl" aria-hidden="true">+</span>
+      <span class="v-crosshair v-crosshair-br" aria-hidden="true">+</span>
+      <div class="v-eyebrow">METHODOLOGY &amp; WHITEPAPER</div>
+      <h1 class="v-display-xl mt-2">How SteamNetCalc models Steam payouts.</h1>
+      <p class="mt-3 max-w-3xl text-[16px] leading-relaxed" style="color: var(--body);">
+        {SITE.name} is an independent, browser-local financial telemetry utility for game developers, publishers, and analysts. Every formula is public, deterministic, and anchored to Valve’s published Steamworks documentation.
+      </p>
+    </section>
+
+    <section class="v-band px-4 sm:px-8 py-9">
+      <div class="max-w-3xl space-y-9">
+        <div class="space-y-3">
+          <div class="v-eyebrow">01 · CANONICAL WATERFALL EQUATION</div>
+          <h2 class="v-display-lg">Exact gross-to-net calculation order.</h2>
+          <p class="text-[15px] leading-relaxed" style="color: var(--body);">
+            Headline sales estimates frequently multiply unit count by US MSRP and take 70%. That shortcut overstates real studio cash by 25% to 45%. SteamNetCalc evaluates the exact seven-step Steamworks deduction chain:
+          </p>
+          <pre class="overflow-x-auto rounded-[6px] border p-4 font-mono text-[12px] leading-relaxed" style="background: var(--surface-alt); border-color: var(--hairline); color: var(--ink);"><code>1. List-Price Gross   = Units × US MSRP
+2. Effective Gross    = List-Price Gross × (1 - Regional &amp; Sale Discount %)
+3. Post-Refund Gross  = Effective Gross × (1 - Refund Rate %)
+4. Adjusted Gross     = Post-Refund Gross × (1 - Blended Global VAT/GST %)
+5. Valve Platform Cut = Marginal Tier on Adjusted Gross:
+                        · 30% on $0 to ${(VALVE_TIER_2_THRESHOLD / 1_000_000).toFixed(0)}M
+                        · 25% on $10M to ${(VALVE_TIER_3_THRESHOLD / 1_000_000).toFixed(0)}M
+                        · 20% above $50M
+6. US Withholding     = Post-Valve Net × {(US_REVENUE_SHARE * 100).toFixed(0)}% US Share × Treaty Rate (0% | 10% | 30%)
+7. Developer Net Wire = (Post-Valve Net - US Withholding) × (1 - Publisher Split %)</code></pre>
+        </div>
+
+        <div class="space-y-3">
+          <div class="v-eyebrow">02 · BOXLEITER CAVEATS</div>
+          <h2 class="v-display-lg">Why review multipliers carry a ±22% confidence band.</h2>
+          <p class="text-[15px] leading-relaxed" style="color: var(--body);">
+            In Review Count mode, estimated unit sales equal <code>Paid Steam Reviews × Boxleiter Multiplier</code>. Because buyer review propensity varies by genre, price, language mix, and launch year, no single multiplier fits every title. SteamNetCalc defaults to <strong>35x</strong> for modern mid-priced PC indies, exposes genre presets from <strong>25x to 48x</strong>, and always displays a ±22% confidence interval alongside the median figure.
+          </p>
+          <p class="text-[15px] leading-relaxed" style="color: var(--body);">
+            Never use Boxleiter estimation on Free-to-Play games, DLC-heavy live-service titles, or games with large external Steam key redemptions (Humble Bundle, Fanatical, Kickstarter).
+          </p>
+        </div>
+
+        <div class="space-y-3">
+          <div class="v-eyebrow">03 · DATA HONESTY POLICY</div>
+          <h2 class="v-display-lg">Zero fabricated metrics, zero server capture.</h2>
+          <ul class="space-y-2 text-[14px] leading-relaxed" style="color: var(--body);">
+            <li class="flex gap-2.5"><span class="font-mono" style="color: var(--link);">→</span><span>All calculations execute 100% client-side in your browser; we never log or store your revenue inputs on a server.</span></li>
+            <li class="flex gap-2.5"><span class="font-mono" style="color: var(--link);">→</span><span>We do not scrape private Steamworks portals or claim access to confidential Valve sales figures.</span></li>
+            <li class="flex gap-2.5"><span class="font-mono" style="color: var(--link);">→</span><span>{SITE.name} is an independent tool and is not affiliated with, endorsed by, or sponsored by Valve Corporation.</span></li>
+            <li class="flex gap-2.5"><span class="font-mono" style="color: var(--link);">→</span><span>Some infrastructure links on this site are affiliate links disclosed under FTC guidelines; editorial math is never altered by partner relationships.</span></li>
+          </ul>
+        </div>
+
+        <div class="space-y-3">
+          <div class="v-eyebrow">04 · OFFICIAL PRIMARY SOURCES</div>
+          <div class="divide-y border-t border-b" style="border-color: var(--hairline);">
+            {OFFICIAL_SOURCES.map((src) => (
+              <a href={src.url} target="_blank" rel="noopener noreferrer" class="block py-3 hover:opacity-80">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[14px] font-medium" style="color: var(--ink);">{src.title}</span>
+                  <span class="font-mono text-[11px] shrink-0" style="color: var(--link);">Open ↗</span>
+                </div>
+                <p class="mt-0.5 text-[12px]" style="color: var(--muted);">{src.detail}</p>
+              </a>
+            ))}
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="v-eyebrow">05 · CHANGELOG &amp; CONTACT</div>
+          <div class="rounded-[6px] border p-4 font-mono text-[12px] space-y-1.5" style="border-color: var(--hairline); background: var(--surface-alt); color: var(--body);">
+            <div><strong style="color: var(--ink);">2026-03</strong> — Launched v1.0 with marginal 30%/25%/20% Valve tiers, W-8BEN 34% US-share withholding, 10 scenario benchmarks, 6 economics guides, 1200×630 PNG export, and read-only MCP tools.</div>
+          </div>
+          <p class="text-[14px]" style="color: var(--body);">
+            Spotted a tax treaty update or want to suggest a genre benchmark? Email <a href={`mailto:${SITE.email}`} class="font-mono underline" style="color: var(--link);">{SITE.email}</a>.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

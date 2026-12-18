@@ -1,0 +1,290 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import IndiePartnerRow from '../../components/IndiePartnerRow.astro';
+import { SITE } from '../../config/site';
+import {
+  STEAM_SCENARIOS,
+  buildCalcQuery,
+  computeSteamWaterfall,
+  formatInt,
+  formatUsd,
+  formatUsdExact,
+  getScenarioBySlug,
+  type SteamScenario,
+} from '../../data/steam';
+
+export function getStaticPaths() {
+  return STEAM_SCENARIOS.map((sc) => ({
+    params: { slug: sc.slug },
+    props: { scenario: sc },
+  }));
+}
+
+interface Props {
+  scenario: SteamScenario;
+}
+
+const { scenario } = Astro.props;
+const wf = computeSteamWaterfall(scenario.input);
+const calcHref = buildCalcQuery(scenario.input);
+const related = scenario.relatedSlugs
+  .map((s) => getScenarioBySlug(s))
+  .filter((x): x is SteamScenario => Boolean(x));
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Scenarios', item: `${SITE.url}/scenarios/` },
+    { '@type': 'ListItem', position: 3, name: scenario.shortTitle, item: `${SITE.url}/scenarios/${scenario.slug}/` },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: scenario.faq.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+---
+
+<BaseLayout
+  title={scenario.metaTitle}
+  description={scenario.metaDesc}
+  jsonLd={[breadcrumbLd, faqLd]}
+  nextSteps={[
+    {
+      href: calcHref,
+      label: 'CUSTOMIZE MODEL',
+      title: `Edit ${scenario.shortTitle} in Calculator`,
+      desc: 'Tweak US price, multiplier, refund rate, W-8BEN withholding, or publisher split live.',
+    },
+    {
+      href: '/guides/boxleiter-method-accuracy/',
+      label: 'METHODOLOGY',
+      title: 'Boxleiter Multiplier Accuracy (20x–55x)',
+      desc: 'Understand why review-to-sales ratios vary across genres and launch years.',
+    },
+    {
+      href: '/scenarios/',
+      label: 'ALL BENCHMARKS',
+      title: 'Compare All 10 Steam Scenarios',
+      desc: 'Review every milestone from 100 reviews to 10,000 reviews side by side.',
+    },
+  ]}
+>
+  <div class="v-frame">
+    <!-- Scenario Header -->
+    <section class="v-band px-4 sm:px-8 py-9">
+      <span class="v-crosshair v-crosshair-bl" aria-hidden="true">+</span>
+      <span class="v-crosshair v-crosshair-br" aria-hidden="true">+</span>
+
+      <div class="flex flex-wrap items-center gap-2 font-mono text-[11px]" style="color: var(--muted);">
+        <a href="/" class="hover:underline">Home</a>
+        <span>/</span>
+        <a href="/scenarios/" class="hover:underline">Scenarios</a>
+        <span>/</span>
+        <span style="color: var(--ink);">{scenario.badge}</span>
+      </div>
+
+      <h1 class="v-display-xl mt-3">{scenario.title}.</h1>
+      <p class="mt-3 max-w-3xl text-[16px] leading-relaxed" style="color: var(--body);">
+        {scenario.uniqueIntro}
+      </p>
+
+      <div class="mt-5 flex flex-wrap items-center gap-3">
+        <a href={calcHref} class="v-btn-primary">
+          Load Preset in Calculator →
+        </a>
+        <a href="/guides/valve-revenue-share-tiers/" class="v-btn-secondary">
+          Valve 30/25/20% Tier Rules
+        </a>
+      </div>
+    </section>
+
+    <!-- KPI Telemetry Strip -->
+    <section class="v-band">
+      <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x" style="border-color: var(--hairline);">
+        <div class="p-5 sm:p-6" style="border-color: var(--hairline);">
+          <div class="v-eyebrow">DEVELOPER NET WIRE</div>
+          <div class="mt-1.5 font-mono text-[26px] font-semibold tracking-[-0.03em] tabular-nums" style="color: var(--ink);">
+            {formatUsdExact(wf.developerNetUsd)}
+          </div>
+          <div class="mt-0.5 font-mono text-[11px]" style="color: var(--link);">
+            {wf.keptPctOfEffectiveGross.toFixed(1)}% of effective gross
+          </div>
+        </div>
+
+        <div class="p-5 sm:p-6" style="border-color: var(--hairline);">
+          <div class="v-eyebrow">ESTIMATED UNITS</div>
+          <div class="mt-1.5 font-mono text-[26px] font-semibold tracking-[-0.03em] tabular-nums" style="color: var(--ink);">
+            {formatInt(wf.estimatedUnits)}
+          </div>
+          <div class="mt-0.5 font-mono text-[11px]" style="color: var(--muted);">
+            {formatInt(scenario.input.reviews)} reviews × {scenario.input.boxleiterMultiplier}x
+          </div>
+        </div>
+
+        <div class="p-5 sm:p-6" style="border-color: var(--hairline);">
+          <div class="v-eyebrow">CONFIDENCE BAND (±22%)</div>
+          <div class="mt-1.5 font-mono text-[20px] font-semibold tracking-[-0.02em] tabular-nums" style="color: var(--ink);">
+            {formatUsd(wf.lowBandNetUsd)} – {formatUsd(wf.highBandNetUsd)}
+          </div>
+          <div class="mt-0.5 font-mono text-[11px]" style="color: var(--muted);">
+            Boxleiter variance range
+          </div>
+        </div>
+
+        <div class="p-5 sm:p-6" style="border-color: var(--hairline);">
+          <div class="v-eyebrow">NET PER UNIT / REVIEW</div>
+          <div class="mt-1.5 font-mono text-[20px] font-semibold tracking-[-0.02em] tabular-nums" style="color: var(--ink);">
+            ${wf.netPerUnitUsd.toFixed(2)} / ${wf.netPerReviewUsd.toFixed(0)}
+          </div>
+          <div class="mt-0.5 font-mono text-[11px]" style="color: var(--muted);">
+            on ${scenario.input.priceUsd.toFixed(2)} US MSRP
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full Waterfall Table + Market Context -->
+    <section class="v-band">
+      <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x" style="border-color: var(--hairline);">
+        <!-- Exact Waterfall Table -->
+        <div class="lg:col-span-6 p-5 sm:p-8 space-y-4" style="border-color: var(--hairline);">
+          <div class="v-eyebrow">WORKED STEAMWORKS WATERFALL</div>
+          <h2 class="v-display-md">Line-by-line deduction ledger.</h2>
+
+          <div class="border rounded-[6px] overflow-hidden" style="border-color: var(--hairline);">
+            <table class="w-full text-left border-collapse font-mono text-[12px]">
+              <tbody class="divide-y" style="border-color: var(--hairline);">
+                <tr>
+                  <td class="py-2.5 px-3.5" style="color: var(--body);">List-Price Gross ({formatInt(wf.estimatedUnits)} × ${scenario.input.priceUsd.toFixed(2)})</td>
+                  <td class="py-2.5 px-3.5 text-right font-medium tabular-nums" style="color: var(--ink);">{formatUsdExact(wf.msrpGrossUsd)}</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-3.5" style="color: var(--body);">Regional Pricing &amp; Sale Discounts (-{scenario.input.regionalDiscountPct}%)</td>
+                  <td class="py-2.5 px-3.5 text-right tabular-nums" style="color: var(--error);">-{formatUsdExact(wf.regionalDiscountUsd)}</td>
+                </tr>
+                <tr style="background: var(--surface-alt);">
+                  <td class="py-2.5 px-3.5 font-medium" style="color: var(--ink);">Effective Customer Gross</td>
+                  <td class="py-2.5 px-3.5 text-right font-medium tabular-nums" style="color: var(--ink);">{formatUsdExact(wf.effectiveGrossUsd)}</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-3.5" style="color: var(--body);">Steam Refunds ({scenario.input.refundRatePct}%)</td>
+                  <td class="py-2.5 px-3.5 text-right tabular-nums" style="color: var(--error);">-{formatUsdExact(wf.refundsUsd)}</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-3.5" style="color: var(--body);">Global Blended VAT / GST ({scenario.input.vatPct}%)</td>
+                  <td class="py-2.5 px-3.5 text-right tabular-nums" style="color: var(--error);">-{formatUsdExact(wf.vatUsd)}</td>
+                </tr>
+                <tr style="background: var(--surface-alt);">
+                  <td class="py-2.5 px-3.5 font-medium" style="color: var(--ink);">Adjusted Gross (Valve Split Basis)</td>
+                  <td class="py-2.5 px-3.5 text-right font-medium tabular-nums" style="color: var(--ink);">{formatUsdExact(wf.adjustedGrossUsd)}</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-3.5" style="color: var(--body);">Valve Cut ({wf.effectiveValvePct.toFixed(1)}% · {wf.valveTierLabel})</td>
+                  <td class="py-2.5 px-3.5 text-right tabular-nums" style="color: var(--error);">-{formatUsdExact(wf.valveCutUsd)}</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-3.5" style="color: var(--body);">US Tax Treaty Withholding ({scenario.input.withholdingPct}% on 34% US)</td>
+                  <td class="py-2.5 px-3.5 text-right tabular-nums" style="color: var(--muted);">-{formatUsdExact(wf.withholdingUsd)}</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-3.5" style="color: var(--body);">Publisher Split ({scenario.input.publisherSplitPct}% post-Valve)</td>
+                  <td class="py-2.5 px-3.5 text-right tabular-nums" style="color: var(--muted);">-{formatUsdExact(wf.publisherCutUsd)}</td>
+                </tr>
+                <tr style="background: var(--primary); color: var(--on-primary);">
+                  <td class="py-3 px-3.5 font-semibold">Developer Net Take-Home</td>
+                  <td class="py-3 px-3.5 text-right font-semibold tabular-nums">{formatUsdExact(wf.developerNetUsd)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Studio Analysis + Who Should Skip -->
+        <div class="lg:col-span-6 p-5 sm:p-8 space-y-6" style="border-color: var(--hairline);">
+          <div class="space-y-3">
+            <div class="v-eyebrow">COMMERCIAL REALITY</div>
+            <h2 class="v-display-md">What drives this revenue tier.</h2>
+            {scenario.marketContext.map((para) => (
+              <p class="text-[14px] leading-relaxed" style="color: var(--body);">{para}</p>
+            ))}
+          </div>
+
+          <div class="space-y-2 pt-4 border-t" style="border-color: var(--hairline);">
+            <div class="v-eyebrow">KEY TAKEAWAYS</div>
+            <ul class="space-y-2 text-[14px] leading-relaxed" style="color: var(--body);">
+              {scenario.keyTakeaways.map((item) => (
+                <li class="flex gap-2.5">
+                  <span class="font-mono text-[12px] mt-0.5" style="color: var(--link);">→</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div class="rounded-[6px] border p-4 space-y-1.5" style="border-color: var(--hairline); background: var(--surface-alt);">
+            <div class="v-eyebrow">WHO SHOULD SKIP THIS BASELINE</div>
+            <p class="text-[13px] leading-relaxed" style="color: var(--body);">{scenario.whoShouldSkip}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Scenario FAQ -->
+    <section class="v-band">
+      <div class="px-4 sm:px-8 py-6 border-b" style="border-color: var(--hairline);">
+        <div class="v-eyebrow">SCENARIO FAQ</div>
+        <h2 class="v-display-md mt-1">Common questions about {scenario.shortTitle}.</h2>
+      </div>
+      <div class="divide-y" style="border-color: var(--hairline);">
+        {scenario.faq.map((f) => (
+          <details class="group px-4 sm:px-8 py-4">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-medium" style="color: var(--ink);">
+              <span>{f.q}</span>
+              <span class="font-mono text-[16px] transition group-open:rotate-45" style="color: var(--muted);">+</span>
+            </summary>
+            <p class="mt-2.5 max-w-3xl text-[14px] leading-relaxed" style="color: var(--body);">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <!-- Related Scenarios -->
+    {related.length > 0 && (
+      <section class="v-band">
+        <div class="px-4 sm:px-8 py-5 border-b" style="border-color: var(--hairline);">
+          <div class="v-eyebrow">COMPARE ADJACENT MODELS</div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x" style="border-color: var(--hairline);">
+          {related.map((rel) => {
+            const rwf = computeSteamWaterfall(rel.input);
+            return (
+              <a
+                href={`/scenarios/${rel.slug}/`}
+                class="p-5 transition hover:bg-[var(--surface-alt)] flex flex-col justify-between"
+                style="border-color: var(--hairline);"
+              >
+                <div>
+                  <div class="font-mono text-[11px]" style="color: var(--muted);">{rel.badge} · ${rel.input.priceUsd}</div>
+                  <div class="mt-1.5 text-[15px] font-semibold" style="color: var(--ink);">{rel.title}</div>
+                </div>
+                <div class="mt-3 font-mono text-[13px]" style="color: var(--link);">
+                  {formatUsdExact(rwf.developerNetUsd)} net →
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+    )}
+
+    <IndiePartnerRow pos={`scenario_${scenario.slug}`} heading="Recommended Stack for This Tier" limit={3} />
+  </div>
+</BaseLayout>

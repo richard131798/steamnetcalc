@@ -1,0 +1,90 @@
+---
+import { SITE } from '../config/site';
+
+export interface NextStepItem {
+  href: string;
+  label: string;
+  title: string;
+  desc: string;
+}
+
+interface Props {
+  items?: NextStepItem[];
+  currentPath?: string;
+  hide?: boolean;
+}
+
+const { items, currentPath = Astro.url.pathname, hide = false } = Astro.props;
+const norm = (p: string) => {
+  const clean = String(p || '/').split(/[?#]/)[0].replace(/\/index\.html$/i, '/').replace(/\.html$/i, '').replace(/\/+$/, '');
+  return clean || '/';
+};
+const cur = norm(currentPath);
+const skipRe = /^\/(admin|404|about|privacy|terms|refund)(\/|$)/i;
+const hidden = hide || skipRe.test(cur);
+
+const defaultItems: NextStepItem[] = [
+  {
+    href: '/#calculator',
+    label: 'INTERACTIVE TOOL',
+    title: 'Run the Steam Net Waterfall',
+    desc: 'Adjust Boxleiter multiplier, regional pricing, refunds, VAT, Valve tiers, and publisher splits.',
+  },
+  {
+    href: '/scenarios/',
+    label: 'BENCHMARKS',
+    title: '10 Steam Revenue Scenarios',
+    desc: 'Compare 100 to 10,000 review milestones, genre multipliers, and publisher deal math.',
+  },
+  {
+    href: '/guides/',
+    label: 'DOCUMENTATION',
+    title: 'Steam Economics Guides',
+    desc: 'Primary-source breakdowns of Valve 30/25/20% tiers, W-8BEN withholding, and refund benchmarks.',
+  },
+];
+
+const source = Array.isArray(items) && items.length ? items : defaultItems;
+const seen = new Set<string>();
+const visible = source
+  .filter((it) => {
+    const h = norm(it.href);
+    if (!it.href || h === cur || seen.has(h) || skipRe.test(h)) return false;
+    seen.add(h);
+    return true;
+  })
+  .slice(0, 3);
+---
+
+{!hidden && visible.length > 0 && (
+  <aside
+    aria-label="Recommended next steps"
+    class="embed-hide no-print border-t"
+    style="border-color: var(--hairline); background: var(--bg);"
+  >
+    <div class="v-frame">
+      <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x" style="border-color: var(--hairline);">
+        {visible.map((item) => (
+          <a
+            href={item.href}
+            class="group flex flex-col justify-between p-6 transition hover:bg-[var(--surface-alt)]"
+            style="border-color: var(--hairline);"
+          >
+            <div>
+              <div class="v-eyebrow">{item.label}</div>
+              <div class="mt-2 text-[15px] font-semibold tracking-[-0.02em]" style="color: var(--ink);">
+                {item.title}
+              </div>
+              <p class="mt-1.5 text-[13px] leading-relaxed" style="color: var(--body);">
+                {item.desc}
+              </p>
+            </div>
+            <div class="mt-4 font-mono text-[12px] font-medium transition group-hover:translate-x-0.5" style="color: var(--link);">
+              Open →
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </aside>
+)}

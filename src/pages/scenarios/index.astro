@@ -1,0 +1,128 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import IndiePartnerRow from '../../components/IndiePartnerRow.astro';
+import { SITE } from '../../config/site';
+import {
+  STEAM_SCENARIOS,
+  buildCalcQuery,
+  computeSteamWaterfall,
+  formatInt,
+  formatUsdExact,
+} from '../../data/steam';
+
+const collectionLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Steam Revenue Benchmark Scenarios',
+  url: `${SITE.url}/scenarios/`,
+  description:
+    'Ten modeled Steam net revenue scenarios across review milestones (100 to 10,000 reviews), genres, and publisher splits.',
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: STEAM_SCENARIOS.map((sc, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: sc.title,
+      url: `${SITE.url}/scenarios/${sc.slug}/`,
+    })),
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Scenarios', item: `${SITE.url}/scenarios/` },
+  ],
+};
+---
+
+<BaseLayout
+  title="Steam Revenue Scenarios & Benchmarks | SteamNetCalc"
+  description="Compare 10 Steam gross-to-net revenue scenarios across 100 to 10,000 reviews, roguelike, cozy sim, horror, strategy, and 35% publisher deals."
+  jsonLd={[collectionLd, breadcrumbLd]}
+>
+  <div class="v-frame">
+    <section class="v-band px-4 sm:px-8 py-10">
+      <span class="v-crosshair v-crosshair-bl" aria-hidden="true">+</span>
+      <span class="v-crosshair v-crosshair-br" aria-hidden="true">+</span>
+      <div class="v-eyebrow">BENCHMARK INDEX · 10 MODELS</div>
+      <h1 class="v-display-xl mt-2">Steam revenue scenarios.</h1>
+      <p class="mt-3 max-w-2xl text-[16px] leading-relaxed" style="color: var(--body);">
+        Every benchmark below runs through the exact same Steamworks waterfall—regional pricing, refunds, VAT/GST, Valve’s marginal 30/25/20% tiers, and publisher splits—using genre-calibrated Boxleiter multipliers.
+      </p>
+      <div class="mt-5">
+        <a href="/#calculator" class="v-btn-primary">Open Interactive Calculator →</a>
+      </div>
+    </section>
+
+    <section class="v-band px-4 sm:px-8 py-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="space-y-2">
+        <div class="v-eyebrow">HOW TO READ THESE MODELS</div>
+        <h2 class="v-display-md">Milestones, genres, and deal structures.</h2>
+        <p class="text-[14px] leading-relaxed" style="color: var(--body);">
+          Use the milestone rows (100 to 10,000 paid reviews) to size studio runway, or open a genre benchmark to see how review propensity and 2-hour refund cliffs alter net per unit.
+        </p>
+      </div>
+      <ul class="space-y-2 text-[13px] leading-relaxed self-center" style="color: var(--body);">
+        <li class="flex gap-2"><span class="font-mono" style="color: var(--link);">→</span><span><strong>Paid reviews only:</strong> External Steam key redemptions are excluded from Steamworks payout math.</span></li>
+        <li class="flex gap-2"><span class="font-mono" style="color: var(--link);">→</span><span><strong>±22% Boxleiter band:</strong> Every scenario page prints both the median wire and realistic low/high bounds.</span></li>
+        <li class="flex gap-2"><span class="font-mono" style="color: var(--link);">→</span><span><strong>1-click customization:</strong> Click Load on any row to open those exact parameters in the live calculator.</span></li>
+      </ul>
+    </section>
+
+    <section class="v-band overflow-x-auto">
+      <table class="w-full text-left border-collapse text-[13px]">
+        <thead>
+          <tr class="border-b font-mono text-[11px] uppercase" style="border-color: var(--hairline); background: var(--surface-alt); color: var(--muted);">
+            <th class="py-3 px-4 sm:px-6 font-medium">Scenario</th>
+            <th class="py-3 px-3 font-medium">Category</th>
+            <th class="py-3 px-3 text-right font-medium">Reviews × Mult</th>
+            <th class="py-3 px-3 text-right font-medium">MSRP</th>
+            <th class="py-3 px-3 text-right font-medium">Effective Gross</th>
+            <th class="py-3 px-3 text-right font-medium">Developer Net</th>
+            <th class="py-3 px-4 sm:px-6 text-right font-medium">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y" style="border-color: var(--hairline);">
+          {STEAM_SCENARIOS.map((sc) => {
+            const wf = computeSteamWaterfall(sc.input);
+            return (
+              <tr class="hover:bg-[var(--surface-alt)] transition" style="border-color: var(--hairline);">
+                <td class="py-3.5 px-4 sm:px-6">
+                  <a href={`/scenarios/${sc.slug}/`} class="font-medium hover:underline" style="color: var(--ink);">
+                    {sc.title}
+                  </a>
+                </td>
+                <td class="py-3.5 px-3 font-mono text-[11px]" style="color: var(--muted);">{sc.category}</td>
+                <td class="py-3.5 px-3 text-right font-mono tabular-nums" style="color: var(--body);">
+                  {formatInt(sc.input.reviews)} × {sc.input.boxleiterMultiplier}x
+                </td>
+                <td class="py-3.5 px-3 text-right font-mono tabular-nums" style="color: var(--body);">
+                  ${sc.input.priceUsd.toFixed(2)}
+                </td>
+                <td class="py-3.5 px-3 text-right font-mono tabular-nums" style="color: var(--body);">
+                  {formatUsdExact(wf.effectiveGrossUsd)}
+                </td>
+                <td class="py-3.5 px-3 text-right font-mono font-semibold tabular-nums" style="color: var(--ink);">
+                  {formatUsdExact(wf.developerNetUsd)}
+                </td>
+                <td class="py-3.5 px-4 sm:px-6 text-right font-mono text-[12px] whitespace-nowrap">
+                  <a href={`/scenarios/${sc.slug}/`} class="hover:underline mr-3" style="color: var(--link);">
+                    Breakdown
+                  </a>
+                  <a href={buildCalcQuery(sc.input)} class="hover:underline" style="color: var(--muted);">
+                    Load →
+                  </a>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+
+    <IndiePartnerRow pos="scenarios_index" heading="Tools for Scaling Steam Launches" limit={3} />
+  </div>
+</BaseLayout>
